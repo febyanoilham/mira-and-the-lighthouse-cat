@@ -1,52 +1,32 @@
-// Mira and the Lighthouse Cat — make.fun program/v1 entry.
-// main.ts (Node 22, no dependencies, no network, deterministic).
-// Reads game/ and screenshots/ from its own repository directory and
-// writes them plus dossier.json to the output directory:
-//   MAKEFUN_OUTPUT_DIR, else /output when it exists, else ./out
-// Two runs produce identical bytes: no timestamps, no randomness,
-// files copied in sorted order, and dossier.json is exactly what
-// buildDossier from vendor/makefun-game.ts writes from the copied
-// game/ and screenshots/ (the scorer rebuilds it the same way).
-import { createHash } from "node:crypto";
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildDossier, DossierError, type DossierCaps } from "./vendor/makefun-game.ts";
+// main.ts — entrypoint for the make.fun bounty entry.
+//
+// Copies the playable game (game/) and its staged screenshots
+// (screenshots/) into the grader's output directory, then writes the
+// entry dossier (dossier.json) exactly as the kit's buildDossier
+// produces it. No network, no clock, no randomness: the same input
+// always produces the same bytes.
+//
+// Usage:
+//   MAKEFUN_OUTPUT_DIR=out node main.ts
+// Without MAKEFUN_OUTPUT_DIR it writes to /output when that directory
+// exists, and to ./out otherwise.
 
-const repoRoot = path.dirname(fileURLToPath(import.meta.url));
-const outDir =
-  process.env.MAKEFUN_OUTPUT_DIR ||
-  (fs.existsSync("/output") ? "/output" : path.join(repoRoot, "out"));
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier, DossierError } from './vendor/makefun-game.ts';
+import type { DossierCaps } from './vendor/makefun-game.ts';
 
-function sha256(file: string): string {
-  return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-}
-function ensureDir(dir: string): void {
-  fs.mkdirSync(dir, { recursive: true });
-  fs.chmodSync(dir, 0o755);
-}
-function copyFile(src: string, dest: string): void {
-  ensureDir(path.dirname(dest));
-  fs.copyFileSync(src, dest);
-  fs.chmodSync(dest, 0o644);
-}
-function listFiles(dir: string): string[] {
-  if (!fs.existsSync(dir)) return [];
-  const out: string[] = [];
-  for (const name of fs.readdirSync(dir).sort()) {
-    const p = path.join(dir, name);
-    const st = fs.statSync(p);
-    if (st.isDirectory()) for (const f of listFiles(p)) out.push(path.join(name, f));
-    else if (st.isFile()) out.push(name);
-  }
-  return out.sort();
-}
-
-// The scorer's own caps: only text_max_bytes shapes the bytes; the
-// others refuse an entry the scorer would refuse (more than 4
-// screenshots or one over 256 KiB; more than 993 files in game/ or
-// 48 MiB of game files in all, or a path under game/ over 1000 bytes).
-const caps: DossierCaps = {
+// The scorer's caps for this bounty, from the kit.
+const CAPS: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -54,46 +34,102 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-function main(): void {
-  ensureDir(outDir);
-  // Clear only the entries inside the output directory, never /output itself.
-  for (const name of fs.readdirSync(outDir)) {
-    const p = path.join(outDir, name);
-    fs.rmSync(p, { recursive: true, force: true });
-  }
-  const gameFiles = listFiles(path.join(repoRoot, "game"));
-  const shotFiles = listFiles(path.join(repoRoot, "screenshots"));
-  if (gameFiles.length === 0) throw new Error("game/ is empty");
-  if (!gameFiles.includes("index.html")) throw new Error("game/index.html is missing");
-  if (shotFiles.length < 3 || shotFiles.length > 4)
-    throw new Error("expected 3 or 4 screenshots under screenshots/");
-  let count = 0;
-  for (const rel of gameFiles) {
-    const src = path.join(repoRoot, "game", rel);
-    copyFile(src, path.join(outDir, "game", rel));
-    count++;
-  }
-  for (const rel of shotFiles) {
-    const src = path.join(repoRoot, "screenshots", rel);
-    const size = fs.statSync(src).size;
-    if (size > 256 * 1024) throw new Error("screenshot over 256 KiB: " + rel);
-    copyFile(src, path.join(outDir, "screenshots", rel));
-    count++;
-  }
-  // Dossier must be byte for byte what buildDossier writes from the
-  // copied game/ and screenshots/; write its bytes unchanged.
-  try {
-    const dossierPath = path.join(outDir, "dossier.json");
-    fs.writeFileSync(dossierPath, buildDossier(outDir, caps));
-    fs.chmodSync(dossierPath, 0o644);
-  } catch (err) {
-    if (err instanceof DossierError) {
-      console.error("main.ts: no dossier.json written: " + err.message);
-      process.exitCode = 1;
-      return;
-    }
-    throw err;
-  }
-  console.log("wrote " + count + " files and dossier.json to " + outDir);
+const SCREENSHOT_MIN = 3;
+const SCREENSHOT_MAX = 4;
+
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+
+function pickOutputDir(): string {
+  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
+  if (fromEnv !== undefined && fromEnv !== '') return resolve(fromEnv);
+  if (existsSync('/output')) return '/output';
+  return resolve(repoRoot, 'out');
 }
+
+function ensureDir(path: string): void {
+  mkdirSync(path, { mode: 0o755, recursive: true });
+  chmodSync(path, 0o755);
+}
+
+function listFilesSorted(dir: string): string[] {
+  const found: string[] = [];
+  const walk = (current: string): void => {
+    const entries = readdirSync(current).sort();
+    for (const name of entries) {
+      const full = join(current, name);
+      const info = statSync(full);
+      if (info.isDirectory()) walk(full);
+      else if (info.isFile()) found.push(full);
+    }
+  };
+  walk(dir);
+  return found.sort();
+}
+
+function copyTree(sourceDir: string, targetDir: string): string[] {
+  const files = listFilesSorted(sourceDir);
+  for (const source of files) {
+    const relative = source.slice(sourceDir.length + 1);
+    const target = join(targetDir, relative);
+    ensureDir(dirname(target));
+    copyFileSync(source, target);
+    chmodSync(target, 0o644);
+  }
+  return files;
+}
+
+function checkScreenshots(dir: string): void {
+  const names = readdirSync(dir)
+    .filter((name) => name.toLowerCase().endsWith('.jpg'))
+    .sort();
+  if (names.length < SCREENSHOT_MIN || names.length > SCREENSHOT_MAX) {
+    throw new Error(
+      `screenshots: expected ${SCREENSHOT_MIN}-${SCREENSHOT_MAX} JPEG files, found ${names.length}`,
+    );
+  }
+  for (const name of names) {
+    const size = statSync(join(dir, name)).size;
+    const limit = CAPS.screenshots?.max_bytes ?? 262144;
+    if (size > limit) {
+      throw new Error(`screenshots/${name}: ${size} bytes, over the ${limit} byte cap`);
+    }
+  }
+}
+
+function main(): void {
+  const outDir = pickOutputDir();
+  const gameDir = join(repoRoot, 'game');
+  const shotsDir = join(repoRoot, 'screenshots');
+  if (!existsSync(gameDir) || !statSync(gameDir).isDirectory()) {
+    throw new Error(`game/ directory not found next to main.ts (${gameDir})`);
+  }
+  if (!existsSync(shotsDir) || !statSync(shotsDir).isDirectory()) {
+    throw new Error(`screenshots/ directory not found next to main.ts (${shotsDir})`);
+  }
+  checkScreenshots(shotsDir);
+
+  ensureDir(outDir);
+  const gameFiles = copyTree(gameDir, join(outDir, 'game'));
+  const shotFiles = copyTree(shotsDir, join(outDir, 'screenshots'));
+
+  let dossier: Uint8Array;
+  try {
+    dossier = buildDossier(outDir, CAPS);
+  } catch (error) {
+    if (error instanceof DossierError) {
+      console.error(`dossier refused: ${error.message}`);
+      process.exit(1);
+    }
+    throw error;
+  }
+  const dossierPath = join(outDir, 'dossier.json');
+  writeFileSync(dossierPath, dossier);
+  chmodSync(dossierPath, 0o644);
+
+  const total = gameFiles.length + shotFiles.length;
+  console.log(
+    `wrote ${total} files (${gameFiles.length} game, ${shotFiles.length} screenshots) and dossier.json to ${outDir}`,
+  );
+}
+
 main();
