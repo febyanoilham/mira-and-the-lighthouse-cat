@@ -385,6 +385,33 @@
   #exitScreen p { font-size: 19px; margin: 0 0 22px; }
   #exitScreen button { font-family: Georgia, serif; font-size: 18px; padding: 10px 22px; border-radius: 10px;
     border: 2px solid #7a5a1e; background: #ffd166; cursor: pointer; }
+  /* ---- how-to-play panel: hidden until the player asks for it ---- */
+  #helpPanel { display: none; position: absolute; left: 300px; top: 52px; width: 680px; z-index: 11;
+    background: #fff3c4; color: #3a2a1a; border: 4px solid #d9a441; border-radius: 14px;
+    padding: 18px 24px 20px; box-shadow: 0 10px 40px rgba(0, 0, 0, .55); text-align: left; }
+  #helpPanel.show { display: block; }
+  #helpPanel h1 { margin: 0 0 6px; font-size: 30px; color: #7a3c14; }
+  #helpPanel .help-lede { margin: 0 0 10px; font-size: 17px; font-style: italic; }
+  #helpPanel h2 { margin: 12px 0 4px; font-size: 19px; color: #7a3c14; }
+  #helpPanel ol, #helpPanel p { margin: 0 0 6px; font-size: 16px; line-height: 1.45; }
+  #helpPanel ol { padding-left: 24px; }
+  #helpPanel ul { padding-left: 24px; list-style-type: "✦ "; }
+  #helpPanel li { margin-bottom: 3px; }
+  #helpPanel button { font-family: Georgia, serif; font-size: 18px; padding: 8px 18px; border-radius: 10px;
+    border: 2px solid #7a5a1e; background: #ffd166; cursor: pointer; margin-top: 8px; }
+  #helpPanel button:hover, #helpPanel button:focus { background: #ffe9a8; outline: 3px solid #fff; }
+  #menuHelp { background: #2e7d6b; border: 3px solid #1d4a35; color: #fff; }
+  #menuHelp:hover, #menuHelp:focus { background: #3f8a66; outline: 3px solid #fff; }
+  #helpBtn { margin-left: 6px; }
+  /* ---- pause panel: a dark veil over the stage, input blocked ---- */
+  #pausePanel { display: none; position: absolute; inset: 0; z-index: 12;
+    background: rgba(16, 19, 31, .82); color: #ffe9c2; text-align: center; padding-top: 150px; }
+  #pausePanel.show { display: block; }
+  #pausePanel h1 { margin: 0 0 10px; font-size: 44px; color: #ffd166; }
+  #pausePanel p { margin: 0 auto 22px; font-size: 18px; max-width: 560px; line-height: 1.5; }
+  #pausePanel button { font-family: Georgia, serif; font-size: 20px; padding: 10px 24px; border-radius: 10px;
+    border: 2px solid #7a5a1e; background: #ffd166; cursor: pointer; }
+  #pausePanel button:hover, #pausePanel button:focus { background: #ffe9a8; outline: 3px solid #fff; }
   #title { position: absolute; left: 18px; top: 8px; color: #fff; font-size: 15px; text-shadow: 0 1px 4px #000; z-index: 5; }
   #stage.boss #title { top: 50px; }
 </style>
@@ -431,6 +458,8 @@
     <button class="slot boss-slot" id="slot-arrows" type="button"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 7 H15 M11 2 L16 7 L11 12" stroke="#ffe9c2" stroke-width="2" fill="none"/></svg> Arrows <span id="arrows-count">x8</span></button>
     <span id="status" style="margin-left:8px; font-size:15px; color:#d9c9a8;">Click a hotspot. Press 1 for the key, 2 for the fish, H for a hint.</span>
     <button id="hint" type="button">Hint (H)</button>
+    <button id="helpBtn" type="button" title="How to play">? Help</button>
+    <button id="pauseBtn" type="button" title="Pause the game (P)">⏸ Pause</button>
   </div>
   <div id="bossIntro" role="alert"><h1>The ship is saved — but what is that?</h1><p>The lamp is lit and the ship turns toward shore. Then the sea boils. The Kraken rises, reaching for the ship! Mira grabs the Keeper's Bow from the wall. Eight arrows. One Kraken.</p><button id="bossIntroBtn" type="button">Grab the Bow — face the Kraken</button></div>
   <div id="bossDown" role="alert"><h1>The Kraken knocked you down...</h1><p>Mira stumbles, but Milo drags her back up. The Kraken is still there. Try again!</p><button id="bossRetry" type="button">Try again</button></div>
@@ -444,8 +473,43 @@
     <svg class="menu-bridge" viewBox="0 0 1280 480" aria-hidden="true"><polygon points="350,480 950,480 1100,300 980,300" fill="#8a6a42" stroke="#5b3a22" stroke-width="3"/><g stroke="rgba(0,0,0,.3)" stroke-width="2"><line x1="455" y1="450" x2="975" y2="450"/><line x1="560" y1="420" x2="1000" y2="420"/><line x1="665" y1="390" x2="1025" y2="390"/><line x1="770" y1="360" x2="1050" y2="360"/><line x1="875" y1="330" x2="1075" y2="330"/></g><g stroke="#5b3a22" stroke-width="5"><line x1="350" y1="480" x2="350" y2="454"/><line x1="455" y1="450" x2="455" y2="424"/><line x1="560" y1="420" x2="560" y2="394"/><line x1="665" y1="390" x2="665" y2="364"/><line x1="770" y1="360" x2="770" y2="334"/><line x1="875" y1="330" x2="875" y2="304"/><line x1="980" y1="300" x2="980" y2="274"/><line x1="950" y1="480" x2="950" y2="454"/><line x1="975" y1="450" x2="975" y2="424"/><line x1="1000" y1="420" x2="1000" y2="394"/><line x1="1025" y1="390" x2="1025" y2="364"/><line x1="1050" y1="360" x2="1050" y2="334"/><line x1="1075" y1="330" x2="1075" y2="304"/><line x1="1100" y1="300" x2="1100" y2="274"/></g><polyline points="350,454 455,424 560,394 665,364 770,334 875,304 980,274" stroke="#d9c9a8" stroke-width="3" fill="none"/><polyline points="950,454 975,424 1000,394 1025,364 1050,334 1075,304 1100,274" stroke="#d9c9a8" stroke-width="3" fill="none"/></svg>
     <svg id="menuMira" viewBox="0 0 120 158" role="img" aria-label="Mira, the lighthouse keeper"><ellipse cx="60" cy="152" rx="46" ry="7" fill="rgba(0,0,0,.25)"/><path d="M36 30 Q32 4 60 2 Q88 4 84 30 L88 106 Q88 116 79 111 L75 100 Q78 58 76 32 L44 32 Q42 58 45 100 L41 111 Q32 116 32 106 Z" fill="#6b4226" stroke="#2b2118" stroke-width="2"/><circle cx="60" cy="34" r="22" fill="#f2c9a0" stroke="#2b2118" stroke-width="2"/><path d="M38 32 Q36 12 60 10 Q84 12 82 32 Q76 24 68 26 Q60 20 52 26 Q44 24 38 32 Z" fill="#6b4226" stroke="#2b2118" stroke-width="1.5"/><circle cx="50" cy="38" r="3.5" fill="#2b2118"/><circle cx="70" cy="38" r="3.5" fill="#2b2118"/><circle cx="51" cy="37" r="1.2" fill="#fff"/><circle cx="71" cy="37" r="1.2" fill="#fff"/><path d="M54 50 Q60 54 66 50" stroke="#2b2118" stroke-width="2" fill="none"/><path d="M42 62 Q60 54 78 62 L84 120 Q60 132 36 120 Z" fill="#2e7d6b" stroke="#2b2118" stroke-width="2"/><path d="M44 62 Q60 56 76 62 L74 74 Q60 68 46 74 Z" fill="#a33e3e" stroke="#2b2118" stroke-width="2"/><path d="M44 68 Q34 84 38 104" stroke="#2b2118" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M44 68 Q34 84 38 104" stroke="#f2c9a0" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="38" cy="108" r="6" fill="#f2c9a0" stroke="#2b2118" stroke-width="1.5"/><path d="M76 68 Q90 82 90 102" stroke="#2b2118" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M76 68 Q90 82 90 102" stroke="#f2c9a0" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="90" cy="106" r="6" fill="#f2c9a0" stroke="#2b2118" stroke-width="1.5"/><rect x="52" y="120" width="8" height="30" fill="#3a2a1a"/><rect x="64" y="120" width="8" height="30" fill="#3a2a1a"/></svg>
     <div class="menu-title"><h1>Mira and the Lighthouse Cat</h1><p>A point-and-click adventure at dusk</p></div>
-    <div class="menu-hint">Enter / Space = Start &nbsp;•&nbsp; Esc = Exit</div>
-    <div class="menu-buttons"><button id="menuStart" type="button">▶ Start Game</button><button id="menuExit" type="button">✖ Exit Game</button></div>
+    <div class="menu-hint">Enter / Space = Start &nbsp;•&nbsp; ? = How to Play &nbsp;•&nbsp; Esc = Exit</div>
+    <div class="menu-buttons"><button id="menuStart" type="button">▶ Start Game</button><button id="menuHelp" type="button">? How to Play</button><button id="menuExit" type="button">✖ Exit Game</button></div>
+  </div>
+  <div id="helpPanel" role="dialog" aria-label="How to play">
+    <h1>How to Play</h1>
+    <p class="help-lede">Help Mira light the lighthouse and save the ship — then face The Kraken.</p>
+    <h2>Your goal</h2>
+    <ol>
+      <li>Feed Milo: pick the <b>Dried Fish</b>, then click the <b>Large Window</b> to call him inside.</li>
+      <li>Find the oil: pick the <b>Brass Key</b>, then click the <b>Wooden Chest</b>. The key stays in one hand, the oil bottle appears in the other.</li>
+      <li>Light the lamp: click the <b>Brass Lantern</b>. The beam sweeps the sea and the ship turns for shore.</li>
+      <li>Fight The Kraken: it has 5 hearts, you have 3. Shoot it down with the Keeper's Bow.</li>
+    </ol>
+    <h2>The Kraken fight</h2>
+    <p>Click the Kraken or press <b>Space</b> to shoot an arrow. When a tentacle rises and glows, you have 1.5 seconds: dodge to the <b>same</b> side it raised — left tentacle up, dodge left; right tentacle up, dodge right. Click <b>Dodge Left</b> / <b>Dodge Right</b>, or press <b>ArrowLeft</b> / <b>ArrowRight</b>. A wrong or late dodge costs one heart. Lose all 3 hearts and only the fight restarts, never the whole game.</p>
+    <h2>Controls</h2>
+    <p>Mouse: click an inventory item, then click a hotspot. Keyboard: <b>1</b> key, <b>2</b> fish, <b>Tab</b> / <b>Enter</b> hotspots, <b>H</b> hint, <b>P</b> pause, <b>R</b> restart, <b>Space</b> shoot, <b>ArrowLeft</b> / <b>ArrowRight</b> dodge, <b>Esc</b> close this panel.</p>
+    <h2>Walkthrough, step by step</h2>
+    <ol>
+      <li>Click <b>Dried Fish</b> in your inventory, then click the <b>Large Window</b> — Milo hops inside.</li>
+      <li>Click <b>Brass Key</b>, then click the <b>Wooden Chest</b> — inside is the lantern oil.</li>
+      <li>Click the <b>Brass Lantern</b> to light the lamp and guide the ship home.</li>
+      <li>When The Kraken rises from the sea, shoot it 5 times and dodge to the same side it raises.</li>
+    </ol>
+    <h2>Tips</h2>
+    <ul>
+      <li>Click a hotspot with nothing selected and Mira will tell you what she still needs.</li>
+      <li>Run out of arrows? Milo dashes back with 3 more — listen for the meow.</li>
+      <li>The beam always widens toward the sea: follow it and you will find the ship.</li>
+      <li>Watch the tentacles, not the beak: the raised, glowing tentacle is the only warning you get.</li>
+    </ul>
+    <button id="helpClose" type="button">Got it — play!</button>
+  </div>
+  <div id="pausePanel" role="dialog" aria-label="Paused">
+    <h1>Paused</h1>
+    <p>The lighthouse waits. In the boss fight a raised tentacle drops when you pause — no damage either way — and the next attack starts fresh when you resume. Press P or Esc, or the button below, to keep playing.</p>
+    <button id="pauseResume" type="button">▶ Resume</button>
   </div>
   <div id="exitScreen" role="alert"><h1>Thanks for playing!</h1><p>Mira and the Lighthouse Cat has closed. You can close this tab now.</p><button id="exitBack" type="button">← Back to Main Menu</button></div>
 </div>
@@ -518,9 +582,62 @@
   // also show a "Thanks for playing!" screen so the exit feels real.
   var menuOpen = !shot;
   var exitOpen = false;
+  var helpOpen = false;
+  // The How-to-Play panel: a plain overlay that explains the goal, the
+  // puzzle chain and the Kraken fight. It never opens on its own, never
+  // shows in the staged screenshot states, and never pauses the game —
+  // the Kraken keeps its own timers while the panel is up, so read fast.
+  function openHelp() {
+    helpOpen = true;
+    blip();
+    document.getElementById("helpPanel").classList.add("show");
+    document.getElementById("helpClose").focus();
+  }
+  function closeHelp() {
+    helpOpen = false;
+    document.getElementById("helpPanel").classList.remove("show");
+  }
+  var paused = false;
+  // Pause: a dark veil over the stage that swallows clicks, while the
+  // keyboard only answers P or Esc to resume. In the room it only works
+  // while Mira is standing still, so a walk is never cut short and no
+  // room animation is ever left half-finished. In the boss fight the
+  // timers are cleared, so a raised tentacle drops with no damage and
+  // the next attack is scheduled fresh on resume — pausing never dodges
+  // an attack for free, and never eats one either. A shot already in
+  // the air when you pause is lost with it, so do not pause mid-arrow.
+  function pauseGame() {
+    if (paused || menuOpen || exitOpen || helpOpen) return;
+    if (state.scene === "room" && state.walking) return;
+    if (state.scene === "boss" && !state.bossActive) return;
+    paused = true;
+    if (state.scene === "boss" && state.bossActive) {
+      clearTimers();
+      state.cooldown = false;
+      state.telegraphOpen = false; state.telegraphSide = null; state.dodged = false;
+      document.getElementById("tentL").classList.remove("raised"); document.getElementById("tentL").classList.remove("glow");
+      document.getElementById("tentR").classList.remove("raised"); document.getElementById("tentR").classList.remove("glow");
+      document.getElementById("hs-dodge-left").classList.remove("correct");
+      document.getElementById("hs-dodge-right").classList.remove("correct");
+      var miraP = document.getElementById("miraSvg");
+      miraP.classList.remove("lunging"); miraP.classList.remove("drawing");
+      miraP.classList.remove("dodge-left"); miraP.classList.remove("dodge-right");
+      document.getElementById("arrowFly").classList.remove("flying");
+    }
+    document.getElementById("pausePanel").classList.add("show");
+    say("Mira:", "Paused. Take a breath — the lighthouse waits.");
+  }
+  function resumeGame() {
+    if (!paused) return;
+    paused = false;
+    blip();
+    document.getElementById("pausePanel").classList.remove("show");
+    if (state.scene === "boss" && state.bossActive && !state.bossWon && !state.staged) later(scheduleAttack, 1200);
+  }
   function startGame() {
     if (!menuOpen) return;
     menuOpen = false;
+    closeHelp();
     blip();
     document.getElementById("menuMira").classList.add("running");
     document.getElementById("menu").classList.add("lit");
@@ -558,6 +675,11 @@
   if (menuOpen) document.getElementById("menu").classList.add("show");
   document.getElementById("menuStart").addEventListener("click", startGame);
   document.getElementById("menuExit").addEventListener("click", exitGame);
+  document.getElementById("menuHelp").addEventListener("click", openHelp);
+  document.getElementById("helpBtn").addEventListener("click", openHelp);
+  document.getElementById("helpClose").addEventListener("click", function () { blip(); closeHelp(); });
+  document.getElementById("pauseBtn").addEventListener("click", function () { blip(); pauseGame(); });
+  document.getElementById("pauseResume").addEventListener("click", resumeGame);
   document.getElementById("exitBack").addEventListener("click", backToMenu);
   function heartSVG(filled) {
     return '<svg width="19" height="17" viewBox="0 0 20 18" aria-hidden="true"><path d="M10 17 L2 9 C0 6 2 2 5 2 C7 2 9 4 10 6 C11 4 13 2 15 2 C18 2 20 6 18 9 Z" fill="' + (filled ? "#ff5a6e" : "none") + '" stroke="#ff8a9a" stroke-width="1.5"/></svg>';
@@ -859,6 +981,10 @@
     document.getElementById("win").classList.remove("show");
     document.getElementById("bossIntro").classList.remove("show");
     document.getElementById("bossDown").classList.remove("show");
+    document.getElementById("helpPanel").classList.remove("show");
+    helpOpen = false;
+    document.getElementById("pausePanel").classList.remove("show");
+    paused = false;
     document.getElementById("key-used").textContent = "";
     document.getElementById("fish-used").textContent = "";
     document.getElementById("slot-key").classList.remove("selected");
@@ -884,8 +1010,20 @@
     // action: ignore repeats, or a held Space machine-guns shoot() and
     // spams blips — the freeze + "tutututut" Febyano heard.
     if (e.repeat) return;
+    // While the help panel is up it owns the keyboard: Esc, Space or ?
+    // closes it, and nothing else fires underneath it.
+    if (helpOpen) {
+      if (e.key === "Escape" || e.key === "?" || e.key === " ") { e.preventDefault(); closeHelp(); }
+      return;
+    }
+    // While paused, only P or Esc answers — everything else waits.
+    if (paused) {
+      if (e.key === "Escape" || e.key === "p" || e.key === "P") { e.preventDefault(); resumeGame(); }
+      return;
+    }
     if (menuOpen) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startGame(); }
+      else if (e.key === "?") { e.preventDefault(); openHelp(); }
       else if (e.key === "Escape") exitGame();
       return;
     }
@@ -897,12 +1035,16 @@
       if (e.key === " ") { e.preventDefault(); shoot(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); dodge("left"); }
       else if (e.key === "ArrowRight") { e.preventDefault(); dodge("right"); }
+      else if (e.key === "?") openHelp();
+      else if (e.key === "p" || e.key === "P") pauseGame();
       else if (e.key === "h" || e.key === "H") hint();
       else if (e.key === "r" || e.key === "R") restart();
       return;
     }
     if (e.key === "1") select("key");
     else if (e.key === "2") select("fish");
+    else if (e.key === "?") openHelp();
+    else if (e.key === "p" || e.key === "P") pauseGame();
     else if (e.key === "h" || e.key === "H") hint();
     else if (e.key === "r" || e.key === "R") restart();
   });
