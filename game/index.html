@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira and the Lighthouse Cat — a point-and-click game</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #10131f; font-family: Georgia, "Times New Roman", serif; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  #stage { width: 1280px; height: 480px; background: #f7e8c9; position: relative; overflow: hidden;
+    box-shadow: 0 0 0 4px #2b2118, 0 18px 50px rgba(0,0,0,.6); flex: none; transform-origin: center center; }
+  /* ---- scene ---- */
+  #scene { position: absolute; left: 0; top: 0; width: 1280px; height: 340px;
+    background: #a1763f; overflow: hidden; }
+  .floor { position: absolute; left: 0; bottom: 0; width: 1280px; height: 92px; background: #8a5a33;
+    border-top: 4px solid #5b3a22; }
+  .floor::after { content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 118px, rgba(0,0,0,.22) 118px 122px, transparent 122px 240px),
+      repeating-linear-gradient(0deg, transparent 0 28px, rgba(0,0,0,.15) 28px 30px, transparent 30px 92px); }
+  .wall { position: absolute; left: 0; top: 0; width: 1280px; height: 248px;
+    background-color: #b3854f;
+    background-image: repeating-linear-gradient(90deg, transparent 0 118px, rgba(0,0,0,.16) 118px 122px, transparent 122px 240px),
+      linear-gradient(#c49a68, #a1763f); }
+  .wall::after { content: ""; position: absolute; left: 0; bottom: 0; width: 1280px; height: 12px; background: #5b3a22; }
+  .sunpatch { position: absolute; left: 530px; top: 250px; width: 220px; height: 62px; border-radius: 50%; z-index: 2;
+    background: radial-gradient(ellipse at center, rgba(255,180,90,.45), rgba(255,180,90,0) 70%); pointer-events: none; }
+  .door { position: absolute; left: 1160px; top: 118px; width: 92px; height: 148px;
+    background-color: #6b4423;
+    background-image: repeating-linear-gradient(90deg, transparent 0 20px, rgba(0,0,0,.2) 20px 22px, transparent 22px 44px),
+      linear-gradient(#7a5a33, #6b4423),
+      linear-gradient(#2b2118, #2b2118), linear-gradient(#2b2118, #2b2118);
+    background-size: auto, auto, 8px 14px, 8px 14px;
+    background-position: 0 0, 0 0, left 20px, left 110px;
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+    border: 4px solid #4a2e1a; border-radius: 6px 6px 0 0;
+    box-shadow: 0 0 0 4px #4a2e1a, 0 6px 10px rgba(0,0,0,.3); }
+  .door::before { content: ""; position: absolute; left: 12px; top: 12px; width: 60px; height: 52px;
+    border: 3px solid #4a2e1a; border-radius: 4px; }
+  .door::after { content: ""; position: absolute; left: 12px; top: 76px; width: 60px; height: 52px;
+    border: 3px solid #4a2e1a; border-radius: 4px; }
+  .door .knob { position: absolute; right: 10px; top: 72px; width: 10px; height: 10px; border-radius: 50%; background: #d9a441; }
+  .wallmap { position: absolute; left: 780px; top: 48px; width: 140px; height: 96px; background: #f2e8c8;
+    border: 6px solid #5b3a22; }
+  .shelf { position: absolute; left: 780px; top: 158px; width: 150px; height: 10px; background: #5b3a22; }
+  /* Shelf decor: a stack of three books lying flat (coloured covers
+     with cream page edges) and a vase with flowers — every object must
+     read as a named thing at a glance, never a plain coloured box. */
+  .shelf::before { content: ""; position: absolute; left: 10px; top: -28px; width: 40px; height: 28px;
+    background: linear-gradient(#f2ead8 0 3px, #2e5a8c 3px 12px, #f2ead8 12px 15px, #a33e3e 15px 24px, #f2ead8 24px 28px);
+    border: 2px solid #2b2118; box-shadow: 0 3px 5px rgba(0,0,0,.3); }
+  .shelf::after { content: ""; position: absolute; left: 100px; top: -38px; width: 28px; height: 38px;
+    background-image: radial-gradient(circle at 8px 7px, #e88bb0 4px, transparent 5px),
+      radial-gradient(circle at 20px 5px, #ffd166 4px, transparent 5px),
+      radial-gradient(circle at 14px 12px, #9be29b 5px, transparent 6px),
+      linear-gradient(#b06a3a, #8a4a22);
+    background-size: auto, auto, auto, 100% 20px;
+    background-position: 0 0, 0 0, 0 0, 0 100%;
+    background-repeat: no-repeat;
+    border: 2px solid #5b3a22; border-radius: 3px 3px 8px 8px; box-shadow: 0 3px 5px rgba(0,0,0,.3); }
+  .frame { position: absolute; left: 104px; top: 36px; width: 96px; height: 62px; background: #f2e8c8;
+    border: 5px solid #5b3a22; }
+  .frame svg { display: block; width: 100%; height: 100%; }
+  /* Rug lies flat on the floor (wide flat ellipse, y 272-316 on the floor),
+     with a shadow, woven stripes and an inner gold ring. It is painted
+     before Mira in the DOM, so her feet render ON TOP of it when she walks
+     across it to a hotspot. */
+  .rug { position: absolute; left: 470px; top: 272px; width: 340px; height: 44px; border-radius: 50%;
+    background-color: #a33e3e;
+    background-image: repeating-linear-gradient(90deg, transparent 0 24px, rgba(255,209,102,.28) 24px 28px, transparent 28px 52px);
+    border: 6px solid #7c2e2e; outline: 2px solid #ffd166; outline-offset: -13px;
+    box-shadow: 0 8px 12px rgba(0,0,0,.35); }
+  .fireplace { position: absolute; left: 60px; top: 130px; width: 150px; height: 136px; background-color: #8a5a44;
+    background-image: repeating-linear-gradient(0deg, transparent 0 18px, rgba(43,26,18,.55) 18px 21px, transparent 21px 40px),
+      repeating-linear-gradient(90deg, transparent 0 34px, rgba(43,26,18,.45) 34px 37px, transparent 37px 68px);
+    border: 3px solid #5b3a22; border-radius: 8px 8px 0 0; }
+  .fireplace::before { content: ""; position: absolute; left: 28px; top: 58px; width: 94px; height: 78px;
+    background: #1a0f08; border-radius: 46px 46px 0 0; box-shadow: inset 0 0 30px rgba(255,140,40,.65); }
+  .mantel { position: absolute; left: -8px; top: -12px; width: 166px; height: 14px; background: #5b3a22;
+    border-top: 3px solid #8a6a42; border-radius: 3px; }
+  .chimney { position: absolute; left: 62px; top: 52px; width: 34px; height: 78px; background-color: #8a5a44;
+    background-image: repeating-linear-gradient(0deg, transparent 0 18px, rgba(43,26,18,.55) 18px 21px, transparent 21px 40px);
+    border: 3px solid #5b3a22; border-bottom: none; }
+  .chimney::after { content: ""; position: absolute; left: -5px; top: -8px; width: 44px; height: 10px;
+    background: #4a2e1a; border-radius: 2px; }
+  .fire { position: absolute; left: 52px; top: 84px; width: 46px; height: 52px; background: #ff5a3c;
+    border-radius: 50% 50% 8px 8px; box-shadow: 0 0 26px 10px rgba(255,154,46,.6); }
+  .fire::before { content: ""; position: absolute; left: 7px; top: 12px; width: 32px; height: 40px; background: #ff9a2e;
+    border-radius: 50% 50% 8px 8px; animation: sway 1.2s ease-in-out infinite; transform-origin: bottom center; }
+  .fire::after { content: ""; position: absolute; left: 14px; top: 24px; width: 18px; height: 28px; background: #ffd166;
+    border-radius: 50% 50% 6px 6px; animation: sway 1.2s ease-in-out infinite; animation-delay: -.4s; transform-origin: bottom center; }
+  @keyframes sway { 0%,100% { transform: scaleY(1) skewX(0deg); } 50% { transform: scaleY(1.15) skewX(-3deg); } }
+  .embers { position: absolute; left: 66px; top: 124px; width: 5px; height: 5px; border-radius: 50%; background: #ffb347;
+    box-shadow: 12px -2px 0 #ff7a2e, 24px 0 0 #ffd166, 6px 3px 0 #ff5a3c; }
+  .firelight { position: absolute; left: 30px; top: 250px; width: 220px; height: 70px; border-radius: 50%; z-index: 2;
+    background: radial-gradient(ellipse at center, rgba(255,170,70,.4), rgba(255,170,70,0) 70%); pointer-events: none; }
+  /* Large rectangular window: dusk sky over the sea, a sailing ship
+     approaching the lighthouse. We are INSIDE the lighthouse, so no
+     lighthouse tower is visible out here — only the sea and the ship. */
+  .window { position: absolute; left: 520px; top: 16px; width: 240px; height: 200px; border-radius: 8px;
+    background: linear-gradient(#2e3a67 0%, #6a5a8c 35%, #e08a4c 55%, #274b6d 57%, #16324a 100%); border: 10px solid #5b3a22; overflow: hidden; }
+  .window .win-view { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .window .curtain { position: absolute; top: 0; height: 100%; width: 22px; }
+  .window .curtain.left { left: 0; background: linear-gradient(90deg, rgba(242,234,216,.92), rgba(242,234,216,.4)); }
+  .window .curtain.right { right: 0; background: linear-gradient(270deg, rgba(242,234,216,.92), rgba(242,234,216,.4)); }
+  .window .cat-roof { position: absolute; left: 195px; top: 158px; font-size: 34px; }
+  .window-sill { position: absolute; left: 510px; top: 216px; width: 260px; height: 12px; background: #5b3a22;
+    border-radius: 3px; box-shadow: 0 3px 6px rgba(0,0,0,.3); }
+  .table { position: absolute; left: 300px; top: 210px; width: 190px; height: 18px;
+    background: linear-gradient(#7a5a33, #5b3a22); border: 2px solid #4a2e1a; border-radius: 4px;
+    box-shadow: inset 0 2px 0 rgba(255,220,150,.4), 0 6px 8px rgba(0,0,0,.3); }
+  .table::before, .table::after { content: ""; position: absolute; top: 18px; width: 12px; height: 54px; background: #4a2e1a; }
+  .table::before { left: 14px; } .table::after { right: 14px; }
+  .table .drawer { position: absolute; left: 60px; top: 18px; width: 70px; height: 14px; background: #6b4423;
+    border: 2px solid #4a2e1a; border-radius: 0 0 4px 4px; }
+  .table .drawer::after { content: ""; position: absolute; left: 30px; top: 4px; width: 8px; height: 8px;
+    border-radius: 50%; background: #d9a441; }
+  .table .candle { position: absolute; left: 14px; top: -24px; width: 10px; height: 24px; background: #f2ead8;
+    border: 1px solid #b8a888; }
+  .table .candle::after { content: ""; position: absolute; left: 1px; top: -10px; width: 8px; height: 10px;
+    background: #ffd166; border-radius: 50% 50% 4px 4px; box-shadow: 0 0 10px 4px rgba(255,200,90,.6);
+    animation: sway 1.2s ease-in-out infinite; transform-origin: bottom center; }
+  .table .book { position: absolute; right: 16px; top: -10px; width: 34px; height: 10px; background: #a33e3e;
+    border: 2px solid #7c2e2e; border-radius: 2px; }
+  .table .book::after { content: ""; position: absolute; left: 4px; top: -9px; width: 26px; height: 8px;
+    background: #2e7d6b; border: 2px solid #1f5a4c; border-radius: 2px; }
+  .lantern { position: absolute; left: 360px; top: 148px; width: 64px; height: 62px; }
+  .chest { position: absolute; left: 960px; top: 196px; width: 150px; height: 76px;
+    background-color: #6b4423;
+    background-image: linear-gradient(0deg, transparent 0 30px, rgba(0,0,0,.35) 30px 33px, transparent 33px),
+      repeating-linear-gradient(90deg, transparent 0 34px, rgba(0,0,0,.25) 34px 37px, transparent 37px 74px),
+      linear-gradient(#8a5a33, #6b4423);
+    border-radius: 75px 75px 6px 6px / 34px 34px 6px 6px; border: 4px solid #4a2e1a;
+    box-shadow: 0 6px 10px rgba(0,0,0,.35); }
+  .chest::before { content: ""; position: absolute; left: 62px; top: 30px; width: 26px; height: 26px;
+    background: #d9a441; border-radius: 50%; border: 3px solid #7a5a1e; }
+  .chest::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 0 18px, rgba(43,33,24,.85) 18px 26px, transparent 26px 124px,
+      rgba(43,33,24,.85) 124px 132px, transparent 132px);
+    border-radius: inherit; }
+  .chest.open { background-color: #8a5a33; }
+  .mira { position: absolute; left: 500px; top: 118px; width: 120px; height: 158px;
+    transition: left .7s ease, top .7s ease, transform .25s ease; }
+  .mira.walking { animation: walkBob .35s ease-in-out infinite; }
+  @keyframes walkBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  .mira.reaching { transform: translateY(6px); }
+  .mira.lunging { transform: translateX(18px); }
+  .mira.dodge-left { transform: translateX(-42px); }
+  .mira.dodge-right { transform: translateX(42px); }
+  #armR { transition: transform .35s ease; transform-origin: 76px 68px; }
+  .mira.reaching #armR { transform: rotate(-28deg); }
+  #oilInHandL, #keyInHand, #fishInHand { display: none; }
+  #oilInHandL.show, #keyInHand.show, #fishInHand.show { display: block; }
+  .no-anim .mira { transition: none !important; animation: none !important; }
+  .milo { position: absolute; left: 700px; top: 226px; width: 72px; height: 50px; display: none; }
+  .milo.in { display: block; }
+  #miloCat .tail { transform-origin: 12px 28px; animation: tailFlick 2.6s ease-in-out infinite; }
+  @keyframes tailFlick { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+  /* ---- painted atmosphere: glows, shadows ---- */
+  #warmGlow { display: none; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+    background: radial-gradient(620px 220px at 380px 180px, rgba(255,200,90,.32), rgba(255,200,90,0) 70%),
+      radial-gradient(520px 200px at 1140px 110px, rgba(255,240,170,.28), rgba(255,240,170,0) 70%); }
+  #stage.lit #warmGlow { display: block; }
+  #lanternInHand, #bowInHand { display: none; }
+  #stage.lit #lanternInHand { display: block; }
+  #stage.boss #lanternInHand { display: none; }
+  #stage.boss #bowInHand { display: block; }
+  #stage.lit .fire { filter: brightness(1.25); }
+  #stage.lit .floor { filter: brightness(1.12); }
+  .lantern .flame { display: none; }
+  #stage.lit .lantern .flame { display: block; animation: sway 1.2s ease-in-out infinite; transform-origin: bottom center; }
+  #stage.lit .lantern .glass { fill: #fff3c4; }
+  .lanternGlow { display: none; position: absolute; left: 322px; top: 122px; width: 140px; height: 120px; z-index: 3;
+    background: radial-gradient(circle, rgba(255,220,120,.55), rgba(255,220,120,0) 70%); border-radius: 50%;
+    animation: glowPulse 2.4s ease-in-out infinite; pointer-events: none; }
+  #stage.lit .lanternGlow { display: block; }
+  @keyframes glowPulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  .fire { animation: flick 1.2s ease-in-out infinite; transform-origin: bottom center; }
+  @keyframes flick { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.12) scaleX(.94); } }
+  #scene.shake { animation: shake .2s; }
+  @keyframes shake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-4px,2px); } 50% { transform: translate(4px,-2px); } 75% { transform: translate(-3px,-1px); } }
+  #dmg { position: absolute; left: 640px; top: 60px; font-size: 28px; font-weight: bold; color: #ff5a3c;
+    text-shadow: 0 2px 4px #000; opacity: 0; pointer-events: none; z-index: 7; transition: opacity .15s; }
+  #dmg.show { opacity: 1; }
+  #dmg.player { color: #ff8a7a; }
+  #stage.boss #scene::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(5,8,20,.5) 100%); }
+  /* ---- boss scene (hidden until the lantern is lit) ---- */
+  #bossBg { display: none; position: absolute; inset: 0;
+    background: linear-gradient(#101a3a 0%, #1d2f5e 45%, #274b6d 70%, #12283e 100%); }
+  #bossSea { display: none; position: absolute; left: 0; bottom: 0; width: 1280px; height: 150px;
+    background: linear-gradient(#1d4a6e, #0e2438); }
+  #bossSea::after { content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(255,255,255,.16) 60px 76px, transparent 76px 140px); }
+  #bossShore { display: none; position: absolute; left: 0; bottom: 0; width: 420px; height: 70px;
+    background: #6b4a2a; border-radius: 0 60px 0 0; }
+  #monster { display: none; position: absolute; left: 520px; top: 78px; width: 300px; height: 210px; cursor: pointer;
+    animation: bob 3s ease-in-out infinite; z-index: 2; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+  #monster.hit { filter: brightness(1.9) saturate(0.4); }
+  #tentL, #tentR { transition: transform .18s ease; transform-box: fill-box; transform-origin: 50% 100%; }
+  #tentL path, #tentR path { stroke-width: 20; }
+  #tentL.raised path, #tentR.raised path { stroke-width: 26; }
+  #tentL.raised { transform: translateY(-26px) rotate(-10deg); }
+  #tentR.raised { transform: translateY(-26px) rotate(10deg); }
+  #tentL.glow, #tentR.glow { filter: drop-shadow(0 0 12px #ff5a3c); }
+  #ship { display: none; position: absolute; left: 1050px; top: 150px; width: 170px; height: 110px; }
+  #stage.boss .wall, #stage.boss .floor, #stage.boss .rug, #stage.boss .fireplace,
+  #stage.boss .window, #stage.boss .table, #stage.boss .lantern, #stage.boss .chest,
+  #stage.boss .door, #stage.boss .wallmap, #stage.boss .shelf, #stage.boss .frame, #stage.boss .sunpatch,
+  #stage.boss .chimney, #stage.boss .firelight, #stage.boss .window-sill,
+  #stage.boss #hs-lantern, #stage.boss #hs-chest, #stage.boss #hs-window { display: none; }
+  #stage.boss #bossBg, #stage.boss #bossSea, #stage.boss #bossShore,
+  #stage.boss #bossBridge, #stage.boss #bossLighthouse, #stage.boss #bossBeam,
+  #stage.boss #monster, #stage.boss #ship { display: block; }
+  /* Boss location: Mira fights ON the wooden bridge to the lighthouse
+     (the same bridge as the main menu). The lighthouse stands behind
+     her on the headland; the Kraken is out in the sea ahead of her. */
+  #bossBridge { display: none; position: absolute; left: 0; bottom: 0; width: 520px; height: 82px;
+    background-color: #8a6a42;
+    background-image: repeating-linear-gradient(90deg, transparent 0 46px, rgba(0,0,0,.3) 46px 50px, transparent 50px 96px),
+      linear-gradient(#a37c4e, #8a6a42);
+    border-top: 4px solid #5b3a22; }
+  #bossBridge::before { content: ""; position: absolute; left: 0; top: -20px; width: 520px; height: 4px;
+    background: #d9c9a8; }
+  #bossBridge::after { content: ""; position: absolute; left: 0; top: 0; width: 520px; height: 10px;
+    background: rgba(0,0,0,.2); }
+  #bossLighthouse { display: none; position: absolute; left: 24px; top: 28px; width: 110px; height: 240px; }
+  #bossBeam { display: none; position: absolute; left: 95px; top: 34px; width: 330px; height: 44px; z-index: 1;
+    background: linear-gradient(90deg, rgba(255,240,170,.9), rgba(255,240,170,.25) 70%, rgba(255,240,170,0));
+    /* WIDENS toward the sea (far end = full height, lamp end = narrow),
+       never tapering to a point. Sweeps slowly, it is not a static beam. */
+    clip-path: polygon(0 32%, 100% 0, 100% 100%, 0 68%);
+    transform-origin: 0 50%; animation: bossSweep 5s ease-in-out infinite; pointer-events: none; }
+  @keyframes bossSweep { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(3deg); } }
+  /* Attack animation: Mira draws the bow (right arm pulls back, the
+     bowstring stretches), then an arrow flies from her bow to the
+     monster. The hit itself lands when the arrow arrives (~0.35s). */
+  .mira.drawing #armR { transform: rotate(-24deg) translateX(-6px); }
+  .mira.drawing #bowInHand { transform: translateX(-4px); }
+  #arrowFly { display: none; position: absolute; left: 296px; top: 238px; width: 46px; height: 8px; z-index: 6;
+    pointer-events: none; background: linear-gradient(90deg, #8a6a42, #d9c9a8); border-radius: 4px; }
+  #arrowFly::before { content: ""; position: absolute; right: -10px; top: -3px;
+    border-left: 12px solid #d9c9a8; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+  #arrowFly::after { content: ""; position: absolute; left: -8px; top: -4px; width: 10px; height: 16px;
+    border-left: 3px solid #f2ead8; border-right: 3px solid #f2ead8; }
+  #arrowFly.flying { display: block; animation: arrowFly .35s linear forwards; }
+  @keyframes arrowFly { 0% { left: var(--ax, 296px); top: var(--ay, 238px); opacity: 1; } 85% { opacity: 1; } 100% { left: 640px; top: 185px; opacity: 0; } }
+  /* Boss z-order (bug fix): the boss background layers are painted AFTER
+     Mira in the DOM, and #bossBg is opaque — without z-index they cover
+     her completely and she vanishes in the fight. Mira and Milo must
+     always stay visible above the background, bridge and sea. */
+  #bossBg, #bossSea, #bossShore { z-index: 0; }
+  #bossBridge, #bossLighthouse, #bossBeam, #ship { z-index: 1; }
+  /* Mira is 102x134 in the boss scene: 134px tall against the Kraken's
+     210px (~64%), so the two read as the right sizes for the POV. Her
+     feet (150 + 134 = 284) stand on the bridge deck (top 258).
+     She stands MID-BRIDGE (bridge spans 0-520, centre 260; Mira is
+     102 wide, so left 209) — never too close to the Kraken, with clear
+     distance to it. Milo stands BEHIND her, toward the lighthouse
+     (left 118, smaller at 60x42, z-index 3 below Mira's 4), clearly
+     visible but never covering her. */
+  #stage.boss .mira { left: 209px; top: 150px; width: 102px; height: 134px; z-index: 4; }
+  #stage.boss .milo { left: 118px; top: 260px; width: 60px; height: 42px; z-index: 3; }
+  #hpbar { display: none; position: absolute; left: 0; top: 0; width: 1280px; height: 44px;
+    background: rgba(10, 14, 30, .72); color: #ffe9c2; z-index: 6;
+    align-items: center; justify-content: space-between; padding: 0 22px; font-size: 19px; }
+  #stage.boss #hpbar { display: flex; }
+  #hpbar .hearts { letter-spacing: 3px; }
+  #hpbar .hearts svg { vertical-align: middle; margin-right: 2px; }
+  #hpbar .hearts .lost { color: #5a4a3a; }
+  #hpbar .boss-name { color: #ff9a7a; font-weight: bold; }
+  /* ---- hotspots ---- */
+  .hotspot { position: absolute; background: rgba(255,255,255,.08); border: 3px dashed #ffe9a8; border-radius: 14px;
+    color: #fff; font-family: Georgia, serif; font-size: 15px; font-weight: bold; cursor: pointer; padding: 6px 10px;
+    text-shadow: 0 1px 3px #000; animation: pulse 2s infinite; }
+  .hotspot:hover, .hotspot:focus { background: rgba(255,233,168,.35); outline: 3px solid #ffe9a8; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,233,168,.7); } 50% { box-shadow: 0 0 0 10px rgba(255,233,168,0); } }
+  #hs-lantern { left: 330px; top: 138px; }
+  #hs-chest { left: 950px; top: 186px; }
+  #hs-window { left: 545px; top: 24px; }
+  .boss-only { display: none; }
+  #stage.boss .boss-only { display: block; }
+  #hs-monster { left: 600px; top: 92px; background: rgba(255,90,60,.22); border-color: #ff9a7a; }
+  #hs-dodge-left { left: 60px; top: 260px; }
+  #hs-dodge-right { left: 1060px; top: 260px; }
+  .hotspot.correct { border-color: #9be29b; background: rgba(155,226,155,.4); animation: pulse 0.6s infinite; }
+  /* ---- dialogue + inventory ---- */
+  #dialogue { position: absolute; left: 0; top: 340px; width: 1280px; height: 70px; background: #241a12; color: #ffe9c2;
+    display: flex; align-items: center; gap: 16px; padding: 0 22px; font-size: 21px; }
+  #dialogue .who { color: #ffd166; font-weight: bold; white-space: nowrap; }
+  #inventory { position: absolute; left: 0; top: 410px; width: 1280px; height: 70px; background: #3a2a1a; color: #ffe9c2;
+    display: flex; align-items: center; gap: 14px; padding: 0 22px; font-size: 18px; }
+  #inventory .label { font-weight: bold; color: #ffd166; }
+  .slot { background: #5b4630; border: 3px solid #8a6a42; border-radius: 10px; padding: 6px 14px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; color: #ffe9c2; font-size: 17px; font-family: Georgia, serif; }
+  .slot.selected { border-color: #ffd166; background: #7a5a1e; box-shadow: 0 0 0 3px #ffd166; }
+  .slot .used { color: #9be29b; font-size: 14px; }
+  .slot.boss-slot { display: none; }
+  #stage.boss .slot.boss-slot { display: flex; }
+  #stage.boss .slot.room-slot { display: none; }
+  #hint { margin-left: auto; background: none; border: 2px solid #8a6a42; color: #ffe9c2; border-radius: 8px;
+    padding: 6px 12px; cursor: pointer; font-size: 15px; }
+  #win, #bossIntro, #bossDown { position: absolute; left: 340px; top: 90px; width: 600px; background: #fff3c4; color: #3a2a1a; border: 4px solid #d9a441;
+    border-radius: 16px; padding: 22px 26px; text-align: center; display: none; box-shadow: 0 12px 40px rgba(0,0,0,.5); z-index: 8; }
+  #win.show, #bossIntro.show, #bossDown.show { display: block; }
+  #win h1, #bossIntro h1, #bossDown h1 { margin: 0 0 8px; font-size: 30px; }
+  #win p, #bossIntro p, #bossDown p { margin: 0 0 14px; font-size: 18px; }
+  #win button, #bossIntro button, #bossDown button { font-size: 18px; padding: 8px 18px; border-radius: 10px; border: 2px solid #7a5a1e; background: #ffd166; cursor: pointer; }
+  /* ---- main menu: outside the lighthouse at dusk ---- */
+  #menu { display: none; position: absolute; inset: 0; z-index: 9; overflow: hidden;
+    background: linear-gradient(#1d2f5e 0%, #6a5a8c 45%, #e08a4c 70%, #274b6d 78%, #16324a 100%);
+    transition: opacity .5s ease; }
+  #menu.show { display: block; }
+  #menu.fade { opacity: 0; }
+  #menu .menu-stars { position: absolute; inset: 0; background-image: radial-gradient(2px 2px at 90px 30px, #fff, transparent),
+    radial-gradient(2px 2px at 320px 60px, #fff, transparent), radial-gradient(2px 2px at 700px 25px, #fff, transparent),
+    radial-gradient(2px 2px at 1080px 70px, #fff, transparent), radial-gradient(2px 2px at 520px 40px, #fff, transparent); }
+  #menu .menu-moon { position: absolute; left: 120px; top: 26px; width: 52px; height: 52px; border-radius: 50%;
+    background: #ffe9a8; box-shadow: 0 0 34px 10px rgba(255,233,168,.55); }
+  #menu .menu-sea { position: absolute; left: 0; bottom: 88px; width: 1280px; height: 60px;
+    background: linear-gradient(#274b6d, #16324a); }
+  #menu .menu-land { position: absolute; left: -40px; bottom: 88px; width: 760px; height: 150px;
+    background: linear-gradient(#3a6b44, #22452c); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+  #menu .menu-land::before { content: ""; position: absolute; left: 120px; top: 30px; width: 90px; height: 40px;
+    background: #4a4640; border-radius: 50%; }
+  #menu .menu-land::after { content: ""; position: absolute; left: 420px; top: 60px; width: 120px; height: 46px;
+    background: #3a3630; border-radius: 50%; }
+  #menu .menu-cliff { position: absolute; right: 0; bottom: 88px; width: 420px; height: 120px;
+    background: linear-gradient(#4a3524, #2e2015); border-radius: 120px 0 0 0; border-top: 4px solid #6b4a2a; }
+  #menu .menu-lighthouse { position: absolute; right: 140px; bottom: 208px; width: 110px; height: 240px; }
+  #menu .menu-beam { position: absolute; left: 830px; top: 58px; width: 260px; height: 30px; z-index: 2;
+    background: linear-gradient(270deg, rgba(255,240,170,.9), rgba(255,240,170,0));
+    /* Widens toward the sea (far end = full height), like the boss beam. */
+    clip-path: polygon(0 0, 100% 28%, 100% 72%, 0 100%);
+    transform-origin: 260px 15px; transform: rotate(6deg); opacity: .15; transition: opacity 1s ease;
+    animation: sweep 6s ease-in-out infinite; pointer-events: none; }
+  @keyframes sweep { 0%,100% { transform: rotate(-14deg); } 50% { transform: rotate(10deg); } }
+  #menu.lit .menu-beam { opacity: 1; }
+  #menu .lampGlow { fill: rgba(255,233,168,0); transition: fill 1s ease; }
+  #menu.lit .lampGlow { fill: rgba(255,233,168,.55); }
+  #menu .menu-bridge { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  #menuMira { position: absolute; left: 680px; top: 234px; width: 120px; height: 158px; z-index: 2; }
+  /* Start run: Mira runs ALONG the bridge to the lighthouse DOOR (~1.5s)
+     and SHRINKS as she goes (scale 1.0 -> 0.55) so she reads as getting
+     farther away. Her feet follow the bridge centreline (bridge deck
+     runs from (650,480) to (1040,300)) and end at the door itself:
+     the door is at x 1080-1090, base y 272 (cliff top), so her final
+     feet are (1085,272) — top 114 = 272 - 158, left 1025 = 1085 - 60.
+     transform-origin at her feet keeps her planted while she shrinks.
+     The bob is folded into the same keyframes: runToDoor is the only
+     animation touching transform, so nothing fights over it. */
+  #menuMira.running { animation: runToDoor 1.5s ease-in forwards; transform-origin: 50% 100%; }
+  @keyframes runToDoor {
+    0% { left: 680px; top: 234px; transform: scale(1) translateY(0) rotate(-2deg); }
+    25% { left: 770px; top: 202px; transform: scale(0.89) translateY(-7px) rotate(2deg); }
+    50% { left: 860px; top: 172px; transform: scale(0.78) translateY(0) rotate(-2deg); }
+    75% { left: 940px; top: 142px; transform: scale(0.66) translateY(-7px) rotate(2deg); }
+    100% { left: 1025px; top: 114px; transform: scale(0.55) translateY(0) rotate(0deg); }
+  }
+  /* When Mira reaches the door it glows warm, as if opening for her,
+     and she fades into it — the menu only fades AFTER she is at the door. */
+  #menuMira.entered { opacity: 0; transition: opacity .3s ease; }
+  #menu .menu-door-glow { display: none; position: absolute; left: 1070px; top: 236px; width: 40px; height: 40px; z-index: 2;
+    background: radial-gradient(circle, rgba(255,220,120,.95), rgba(255,180,80,.45) 55%, rgba(255,180,80,0) 75%); pointer-events: none; }
+  #menu.arrived .menu-door-glow { display: block; }
+  #menu .menu-title { position: absolute; left: 0; top: 36px; width: 1280px; text-align: center; color: #fff;
+    text-shadow: 0 2px 10px #000; z-index: 3; }
+  #menu .menu-title h1 { margin: 0; font-size: 52px; }
+  #menu .menu-title p { margin: 6px 0 0; font-size: 20px; color: #ffe9c2; }
+  #menu .menu-buttons { position: absolute; left: 0; bottom: 18px; width: 1280px; text-align: center; z-index: 3; }
+  #menu .menu-buttons button { font-family: Georgia, serif; font-size: 24px; font-weight: bold;
+    padding: 14px 42px; margin: 0 14px; border-radius: 14px; cursor: pointer; }
+  #menuStart { background: #ffd166; border: 3px solid #7a5a1e; color: #3a2a1a; }
+  #menuStart:hover, #menuStart:focus { background: #ffe9a8; outline: 3px solid #fff; }
+  #menuExit { background: #3a2a1a; border: 3px solid #8a6a42; color: #ffe9c2; }
+  #menuExit:hover, #menuExit:focus { background: #5b4630; outline: 3px solid #fff; }
+  #menu .menu-hint { position: absolute; left: 0; top: 152px; width: 1280px; text-align: center;
+    color: #ffe9c2; font-size: 15px; text-shadow: 0 1px 4px #000; z-index: 3; }
+  /* ---- exit screen ---- */
+  #exitScreen { display: none; position: absolute; inset: 0; z-index: 10; background: #10131f;
+    color: #ffe9c2; text-align: center; padding-top: 150px; }
+  #exitScreen.show { display: block; }
+  #exitScreen h1 { font-size: 40px; margin: 0 0 10px; color: #ffd166; }
+  #exitScreen p { font-size: 19px; margin: 0 0 22px; }
+  #exitScreen button { font-family: Georgia, serif; font-size: 18px; padding: 10px 22px; border-radius: 10px;
+    border: 2px solid #7a5a1e; background: #ffd166; cursor: pointer; }
+  #title { position: absolute; left: 18px; top: 8px; color: #fff; font-size: 15px; text-shadow: 0 1px 4px #000; z-index: 5; }
+  #stage.boss #title { top: 50px; }
+</style>
+</head>
+<body>
+<div id="stage" role="application" aria-label="Mira and the Lighthouse Cat">
+  <div id="title">Mira and the Lighthouse Cat</div>
+  <div id="scene">
+    <div class="wall"></div>
+    <div class="frame" aria-hidden="true"><svg viewBox="0 0 86 52" aria-hidden="true"><rect width="86" height="52" fill="#e08a4c"/><rect y="30" width="86" height="22" fill="#274b6d"/><circle cx="66" cy="12" r="7" fill="#ffe9a8"/><polygon points="43,30 43,8 62,30" fill="#f2ead8"/><rect x="41" y="6" width="3" height="26" fill="#2b2118"/><path d="M18 34 L68 34 L62 44 L24 44 Z" fill="#2b2118"/><path d="M18 46 Q30 42 42 46 T66 46" stroke="rgba(255,255,255,.4)" stroke-width="1.5" fill="none"/></svg></div>
+    <div class="wallmap" aria-hidden="true"><svg viewBox="0 0 140 96" width="140" height="96" aria-hidden="true"><rect width="140" height="96" fill="#f2e8c8"/><path d="M0 18 Q20 10 34 22 T62 16 L70 30 Q50 44 30 40 Q12 52 0 44 Z" fill="#c9b078" stroke="#8a6a42" stroke-width="1.5"/><path d="M96 96 Q110 70 140 78 L140 96 Z" fill="#c9b078" stroke="#8a6a42" stroke-width="1.5"/><path d="M8 70 Q30 40 55 55 T110 30" stroke="#274b6d" stroke-width="2.5" fill="none"/><g stroke="#7fa8c9" stroke-width="1.5" fill="none"><path d="M20 60 q4 -3 8 0 t8 0"/><path d="M90 50 q4 -3 8 0 t8 0"/><path d="M60 78 q4 -3 8 0 t8 0"/></g><g transform="translate(118,16)"><circle r="11" fill="none" stroke="#7a5a1e" stroke-width="1.5"/><path d="M0 -11 L3 3 L0 0 L-3 3 Z" fill="#a33e3e"/><path d="M0 11 L3 -3 L0 0 L-3 -3 Z" fill="#274b6d"/><text x="0" y="-14" font-size="8" text-anchor="middle" fill="#7a5a1e" font-family="Georgia">N</text></g><path d="M20 20 Q60 50 120 70" stroke="#a33e3e" stroke-width="2" stroke-dasharray="5 5" fill="none"/><circle cx="20" cy="20" r="4" fill="#a33e3e"/><path d="M112 62 L128 78 M128 62 L112 78" stroke="#a33e3e" stroke-width="3"/><g transform="translate(120,52)"><rect x="-3" y="-8" width="6" height="16" fill="#f2ead8" stroke="#2b2118" stroke-width="1"/><polygon points="-3,-8 3,-8 0,-13" fill="#a33e3e"/></g><text x="8" y="90" font-size="8" fill="#7a5a1e" font-family="Georgia">SEA CHART</text></svg></div>
+    <div class="shelf" aria-hidden="true"></div>
+    <div class="door" aria-hidden="true"><span class="knob"></span></div>
+    <div id="warmGlow"></div><div class="lanternGlow"></div><div id="dmg"></div><div class="floor"></div><div class="sunpatch"></div><div class="rug"></div>
+    <div class="chimney" aria-hidden="true"></div>
+    <div class="fireplace"><div class="mantel"></div><div class="fire"></div><span class="embers"></span></div><div class="firelight"></div>
+    <div class="window" id="windowView"><svg class="win-view" viewBox="0 0 240 200" aria-hidden="true"><circle cx="48" cy="72" r="16" fill="#ffe9a8"/><path d="M118 150 L196 150 L182 172 L132 172 Z" fill="#2b2118"/><rect x="155" y="52" width="4" height="100" fill="#2b2118"/><polygon points="160,58 160,146 200,146" fill="#f2ead8"/><polygon points="154,64 154,146 122,146" fill="#ffffff"/><polygon points="159,52 172,56 159,60" fill="#a33e3e"/><path d="M0 158 Q20 152 40 158 T80 158 T120 158 T160 158 T200 158 T240 158" stroke="rgba(255,255,255,.4)" stroke-width="2" fill="none"/><path d="M0 176 Q20 170 40 176 T80 176 T120 176 T160 176 T200 176 T240 176" stroke="rgba(255,255,255,.25)" stroke-width="2" fill="none"/><rect x="117" y="0" width="6" height="200" fill="#5b3a22"/><rect x="0" y="97" width="240" height="6" fill="#5b3a22"/></svg><span class="curtain left"></span><span class="curtain right"></span><span class="cat-roof" id="catRoof" aria-hidden="true">&#128008;</span></div><div class="window-sill"></div>
+    <div class="table"><span class="drawer"></span><span class="candle"></span><span class="book"></span></div>
+    <svg class="lantern" viewBox="0 0 64 62" aria-hidden="true"><ellipse cx="32" cy="59" rx="20" ry="3" fill="rgba(0,0,0,.25)"/><path d="M22 10 Q32 -4 42 10" stroke="#7a5a1e" stroke-width="3" fill="none"/><circle cx="32" cy="4" r="3" fill="#b08a3e" stroke="#7a5a1e" stroke-width="1.5"/><rect x="16" y="10" width="32" height="8" fill="#b08a3e" stroke="#7a5a1e" stroke-width="2"/><rect x="18" y="18" width="28" height="28" class="glass" fill="#ffe9a8" stroke="#7a5a1e" stroke-width="2"/><rect x="18" y="18" width="4" height="28" fill="#b08a3e" stroke="#7a5a1e" stroke-width="1"/><rect x="42" y="18" width="4" height="28" fill="#b08a3e" stroke="#7a5a1e" stroke-width="1"/><rect x="18" y="30" width="28" height="3" fill="#b08a3e"/><rect x="22" y="20" width="5" height="24" fill="rgba(255,255,255,.5)"/><g class="flame"><path d="M32 26 Q38 34 32 42 Q26 34 32 26 Z" fill="#ff9a2e"/><path d="M32 32 Q35 36 32 40 Q29 36 32 32 Z" fill="#ffd166"/></g><rect x="14" y="46" width="36" height="8" fill="#b08a3e" stroke="#7a5a1e" stroke-width="2"/><rect x="18" y="54" width="6" height="4" fill="#7a5a1e"/><rect x="40" y="54" width="6" height="4" fill="#7a5a1e"/></svg>
+    <div class="chest" id="chestBox"></div>
+    <svg class="mira" id="miraSvg" viewBox="0 0 120 158" role="img" aria-label="Mira, the lighthouse keeper"><ellipse cx="60" cy="152" rx="46" ry="7" fill="rgba(0,0,0,.25)"/><path id="hairBack" d="M36 30 Q32 4 60 2 Q88 4 84 30 L88 106 Q88 116 79 111 L75 100 Q78 58 76 32 L44 32 Q42 58 45 100 L41 111 Q32 116 32 106 Z" fill="#6b4226" stroke="#2b2118" stroke-width="2"/><circle cx="60" cy="34" r="22" fill="#f2c9a0" stroke="#2b2118" stroke-width="2"/><path id="fringe" d="M38 32 Q36 12 60 10 Q84 12 82 32 Q76 24 68 26 Q60 20 52 26 Q44 24 38 32 Z" fill="#6b4226" stroke="#2b2118" stroke-width="1.5"/><path id="hairLockL" d="M41 28 Q37 44 41 62 Q45 64 45 56 Q43 40 45 29 Z" fill="#6b4226" stroke="#2b2118" stroke-width="1.5"/><path id="hairLockR" d="M79 28 Q83 44 79 62 Q75 64 75 56 Q77 40 75 29 Z" fill="#6b4226" stroke="#2b2118" stroke-width="1.5"/><circle cx="50" cy="38" r="3.5" fill="#2b2118"/><circle cx="70" cy="38" r="3.5" fill="#2b2118"/><circle cx="51" cy="37" r="1.2" fill="#fff"/><circle cx="71" cy="37" r="1.2" fill="#fff"/><path d="M54 50 Q60 54 66 50" stroke="#2b2118" stroke-width="2" fill="none"/><path d="M42 62 Q60 54 78 62 L84 120 Q60 132 36 120 Z" fill="#2e7d6b" stroke="#2b2118" stroke-width="2"/><path d="M44 62 Q60 56 76 62 L74 74 Q60 68 46 74 Z" fill="#a33e3e" stroke="#2b2118" stroke-width="2"/><path d="M44 68 Q34 84 38 104" stroke="#2b2118" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M44 68 Q34 84 38 104" stroke="#f2c9a0" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="38" cy="108" r="6" fill="#f2c9a0" stroke="#2b2118" stroke-width="1.5"/><g id="oilInHandL"><rect x="31" y="80" width="8" height="5" fill="#5b3a22" stroke="#2b2118" stroke-width="1"/><rect x="33" y="85" width="4" height="4" fill="#f2e8c8"/><rect x="28" y="89" width="14" height="18" rx="4" fill="#ffd166" stroke="#7a5a1e" stroke-width="2"/><line x1="31" y1="93" x2="31" y2="103" stroke="#fff" stroke-width="2" opacity=".7"/></g><g id="armR"><path d="M76 68 Q90 82 90 102" stroke="#2b2118" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M76 68 Q90 82 90 102" stroke="#f2c9a0" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="90" cy="106" r="6" fill="#f2c9a0" stroke="#2b2118" stroke-width="1.5"/><g id="lanternInHand"><rect x="82" y="84" width="16" height="20" rx="3" fill="#ffe9a8" stroke="#7a5a1e" stroke-width="2"/><rect x="86" y="80" width="8" height="5" fill="#7a5a1e"/><path d="M90 90 Q93 94 90 98 Q87 94 90 90 Z" fill="#ff9a2e"/></g><g id="bowInHand"><path d="M96 78 Q112 104 96 130" stroke="#7a5a1e" stroke-width="4" fill="none"/><line x1="96" y1="78" x2="96" y2="130" stroke="#f2ead8" stroke-width="1.5"/><line x1="78" y1="104" x2="102" y2="104" stroke="#8a6a42" stroke-width="2"/><path d="M102 104 L96 100 M102 104 L96 108" stroke="#8a6a42" stroke-width="2" fill="none"/></g><g id="keyInHand"><circle cx="93" cy="94" r="5" fill="none" stroke="#b08a3e" stroke-width="3"/><line x1="93" y1="99" x2="93" y2="116" stroke="#d9a441" stroke-width="3.5" stroke-linecap="round"/><line x1="93" y1="110" x2="99" y2="110" stroke="#d9a441" stroke-width="3"/><line x1="93" y1="115" x2="98" y2="115" stroke="#d9a441" stroke-width="3"/></g><g id="fishInHand"><ellipse cx="93" cy="101" rx="12" ry="5.5" fill="#7fa8c9" stroke="#2b4a5e" stroke-width="1.5"/><polygon points="82,101 73,95 73,107" fill="#7fa8c9" stroke="#2b4a5e" stroke-width="1.5"/><circle cx="99" cy="100" r="1.6" fill="#2b2118"/><path d="M86 98 Q93 101 100 98" stroke="#2b4a5e" stroke-width="1" fill="none"/></g></g><rect x="52" y="120" width="8" height="30" fill="#3a2a1a"/><rect x="64" y="120" width="8" height="30" fill="#3a2a1a"/></svg>
+    <svg class="milo" id="miloCat" viewBox="0 0 72 50" role="img" aria-label="Milo the cat"><ellipse cx="36" cy="46" rx="28" ry="5" fill="rgba(0,0,0,.25)"/><ellipse cx="36" cy="34" rx="28" ry="14" fill="#e08a4c" stroke="#7a3c14" stroke-width="2"/><circle cx="56" cy="22" r="12" fill="#e08a4c" stroke="#7a3c14" stroke-width="2"/><path d="M48 12 L52 2 L58 12 Z" fill="#e08a4c" stroke="#7a3c14" stroke-width="2"/><circle cx="60" cy="20" r="2" fill="#2b2118"/><path class="tail" d="M10 30 Q2 20 12 16" stroke="#e08a4c" stroke-width="6" fill="none"/></svg>
+    <button class="hotspot" id="hs-lantern" type="button">Brass Lantern</button>
+    <button class="hotspot" id="hs-chest" type="button">Wooden Chest</button>
+    <button class="hotspot" id="hs-window" type="button">Large Window</button>
+    <!-- boss scene: Mira on the wooden bridge to the lighthouse -->
+    <div id="bossBg"></div><div id="bossSea"></div><div id="bossShore"></div>
+    <div id="bossBridge" aria-hidden="true"></div>
+    <svg id="bossLighthouse" viewBox="0 0 110 240" aria-hidden="true"><circle cx="55" cy="26" r="22" fill="rgba(255,233,168,.5)"/><polygon points="40,16 70,16 55,0" fill="#a33e3e" stroke="#2b2118" stroke-width="2"/><rect x="42" y="16" width="26" height="20" fill="#ffe9a8" stroke="#2b2118" stroke-width="2"/><line x1="55" y1="16" x2="55" y2="36" stroke="#2b2118" stroke-width="2"/><rect x="34" y="36" width="42" height="9" fill="#2b2118"/><path d="M38 240 L43 45 L67 45 L72 240 Z" fill="#f2ead8" stroke="#2b2118" stroke-width="2"/><rect x="38" y="100" width="34" height="22" fill="#a33e3e"/><rect x="38" y="160" width="34" height="22" fill="#a33e3e"/><path d="M43 45 L48 45 L46 240 L40 240 Z" fill="rgba(255,255,255,.3)"/><path d="M63 45 L67 45 L72 240 L66 240 Z" fill="rgba(0,0,0,.22)"/><path d="M50 240 L50 212 Q55 207 60 212 L60 240 Z" fill="#5b3a22" stroke="#2b2118" stroke-width="2"/></svg>
+    <div id="bossBeam" aria-hidden="true"></div>
+    <div id="arrowFly" aria-hidden="true"></div>
+    <div id="hpbar"><span>Mira <span class="hearts" id="miraHp"></span></span><span class="boss-name">The Kraken <span class="hearts" id="monsterHp"></span></span></div>
+    <svg id="monster" viewBox="0 0 300 210" role="img" aria-label="The Kraken, a giant sea monster"><defs><radialGradient id="krakenHead" cx="50%" cy="38%" r="75%"><stop offset="0%" stop-color="#4a9a76"/><stop offset="55%" stop-color="#2e6b4f"/><stop offset="100%" stop-color="#1d4a35"/></radialGradient><linearGradient id="krakenTent" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3f8a66"/><stop offset="100%" stop-color="#1d4a35"/></linearGradient></defs><ellipse cx="150" cy="198" rx="105" ry="9" fill="rgba(0,0,0,.3)"/><g fill="rgba(255,255,255,.75)"><circle cx="52" cy="192" r="5"/><circle cx="66" cy="198" r="4"/><circle cx="248" cy="192" r="5"/><circle cx="234" cy="198" r="4"/></g><path d="M40 196 Q52 184 64 196" stroke="rgba(255,255,255,.6)" stroke-width="3" fill="none"/><path d="M236 196 Q248 184 260 196" stroke="rgba(255,255,255,.6)" stroke-width="3" fill="none"/><g stroke="url(#krakenTent)" stroke-width="12" fill="none" stroke-linecap="round"><path d="M78 150 Q34 128 44 74"/><path d="M222 150 Q266 128 256 74"/><path d="M92 178 Q52 190 34 158"/><path d="M208 178 Q248 190 266 158"/><path d="M122 188 Q108 206 88 198"/><path d="M178 188 Q192 206 212 198"/></g><g fill="#cdeeda" opacity=".85"><circle cx="52" cy="118" r="3"/><circle cx="44" cy="96" r="3"/><circle cx="248" cy="118" r="3"/><circle cx="256" cy="96" r="3"/><circle cx="62" cy="184" r="3"/><circle cx="238" cy="184" r="3"/></g><ellipse cx="150" cy="128" rx="88" ry="60" fill="url(#krakenHead)" stroke="#123b2c" stroke-width="3"/><ellipse cx="150" cy="146" rx="62" ry="34" fill="#3f8a66" stroke="#123b2c" stroke-width="2"/><g fill="#1d4a35" opacity=".7"><circle cx="150" cy="82" r="5"/><circle cx="120" cy="92" r="4"/><circle cx="180" cy="92" r="4"/><circle cx="100" cy="120" r="3.5"/><circle cx="200" cy="120" r="3.5"/></g><ellipse cx="128" cy="86" rx="26" ry="10" fill="rgba(255,255,255,.18)"/><path d="M96 84 L136 94" stroke="#123b2c" stroke-width="5" stroke-linecap="round"/><path d="M204 84 L164 94" stroke="#123b2c" stroke-width="5" stroke-linecap="round"/><circle cx="118" cy="106" r="17" fill="rgba(255,233,90,.35)"/><circle cx="182" cy="106" r="17" fill="rgba(255,233,90,.35)"/><circle cx="118" cy="106" r="12" fill="#fff"/><circle cx="182" cy="106" r="12" fill="#fff"/><circle cx="120" cy="107" r="5" fill="#10131f"/><circle cx="184" cy="107" r="5" fill="#10131f"/><circle cx="116" cy="102" r="2.5" fill="#fff"/><circle cx="180" cy="102" r="2.5" fill="#fff"/><path d="M122 152 Q150 168 178 152" stroke="#10131f" stroke-width="4" fill="none"/><polygon points="143,152 157,152 150,162" fill="#d9a441" stroke="#7a5a1e" stroke-width="1.5"/><polygon points="128,154 133,154 130,160" fill="#fff"/><polygon points="167,154 172,154 170,160" fill="#fff"/><g id="tentL"><path d="M72 150 Q30 130 42 78" stroke="url(#krakenTent)" fill="none" stroke-linecap="round"/><g fill="#cdeeda" opacity=".9"><circle cx="52" cy="128" r="3.5"/><circle cx="44" cy="106" r="3.5"/><circle cx="42" cy="86" r="3"/></g></g><g id="tentR"><path d="M228 150 Q270 130 258 78" stroke="url(#krakenTent)" fill="none" stroke-linecap="round"/><g fill="#cdeeda" opacity=".9"><circle cx="248" cy="128" r="3.5"/><circle cx="256" cy="106" r="3.5"/><circle cx="258" cy="86" r="3"/></g></g></svg>
+    <svg id="ship" viewBox="0 0 170 110" aria-hidden="true"><ellipse cx="85" cy="102" rx="62" ry="5" fill="rgba(255,255,255,.14)"/><path d="M14 68 L156 68 L146 90 L26 90 Q14 84 14 68 Z" fill="#6b4423" stroke="#2b2118" stroke-width="2"/><line x1="18" y1="76" x2="152" y2="76" stroke="#4a2e1a" stroke-width="2"/><line x1="24" y1="84" x2="148" y2="84" stroke="#4a2e1a" stroke-width="2"/><rect x="146" y="60" width="10" height="10" fill="#8a5a33" stroke="#2b2118" stroke-width="1.5"/><rect x="82" y="6" width="4" height="64" fill="#4a2e1a"/><polygon points="88,10 88,64 132,64" fill="#f2ead8" stroke="#b8a888" stroke-width="1"/><polygon points="80,16 80,64 46,64" fill="#ffffff" stroke="#b8a888" stroke-width="1"/><line x1="88" y1="26" x2="118" y2="26" stroke="#b8a888" stroke-width="1"/><line x1="88" y1="44" x2="126" y2="44" stroke="#b8a888" stroke-width="1"/><polygon points="86,6 98,9 86,12" fill="#a33e3e"/></svg>
+    <button class="hotspot boss-only" id="hs-monster" type="button">Attack the Kraken</button>
+    <button class="hotspot boss-only" id="hs-dodge-left" type="button">Dodge Left &#8592;</button>
+    <button class="hotspot boss-only" id="hs-dodge-right" type="button">Dodge Right &#8594;</button>
+  </div>
+  <div id="dialogue"><span class="who" id="who">Mira:</span><span id="line">The lighthouse light is out, and Milo the cat is on the roof!</span></div>
+  <div id="inventory"><span class="label">Inventory</span>
+    <button class="slot room-slot" id="slot-key" type="button"><span aria-hidden="true">&#128273;</span> Brass Key <span class="used" id="key-used"></span></button>
+    <button class="slot room-slot" id="slot-fish" type="button"><span aria-hidden="true">&#128031;</span> Dried Fish <span class="used" id="fish-used"></span></button>
+    <button class="slot boss-slot" id="slot-bow" type="button"><span aria-hidden="true">&#127993;</span> Keeper's Bow</button>
+    <button class="slot boss-slot" id="slot-arrows" type="button"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 7 H15 M11 2 L16 7 L11 12" stroke="#ffe9c2" stroke-width="2" fill="none"/></svg> Arrows <span id="arrows-count">x8</span></button>
+    <span id="status" style="margin-left:8px; font-size:15px; color:#d9c9a8;">Click a hotspot. Press 1 for the key, 2 for the fish, H for a hint.</span>
+    <button id="hint" type="button">Hint (H)</button>
+  </div>
+  <div id="bossIntro" role="alert"><h1>The ship is saved — but what is that?</h1><p>The lamp is lit and the ship turns toward shore. Then the sea boils. The Kraken rises, reaching for the ship! Mira grabs the Keeper's Bow from the wall. Eight arrows. One Kraken.</p><button id="bossIntroBtn" type="button">Grab the Bow — face the Kraken</button></div>
+  <div id="bossDown" role="alert"><h1>The Kraken knocked you down...</h1><p>Mira stumbles, but Milo drags her back up. The Kraken is still there. Try again!</p><button id="bossRetry" type="button">Try again</button></div>
+  <div id="win" role="alert"><h1 id="winTitle">The Kraken is gone!</h1><p id="winText">Five arrows found their mark. The Kraken sinks, the ship is safe, and Milo purrs on Mira's shoulder as the lighthouse beam sweeps the calm sea. You win!</p><button id="again" type="button">Play again (R)</button></div>
+  <div id="menu" role="dialog" aria-label="Main menu">
+    <div class="menu-stars"></div><div class="menu-moon"></div>
+    <div class="menu-sea"></div><div class="menu-land"></div><div class="menu-cliff"></div>
+    <svg class="menu-lighthouse" viewBox="0 0 120 270" aria-hidden="true"><defs><clipPath id="menuTowerClip"><path d="M40 270 L46 60 L74 60 L80 270 Z"/></clipPath></defs><circle class="lampGlow" cx="60" cy="39" r="26"/><polygon points="42,28 78,28 60,8" fill="#a33e3e" stroke="#2b2118" stroke-width="2"/><rect x="46" y="28" width="28" height="22" fill="#ffe9a8" stroke="#2b2118" stroke-width="2"/><line x1="60" y1="28" x2="60" y2="50" stroke="#2b2118" stroke-width="2"/><rect x="36" y="50" width="48" height="10" fill="#2b2118"/><path d="M40 270 L46 60 L74 60 L80 270 Z" fill="#f2ead8" stroke="#2b2118" stroke-width="2"/><g clip-path="url(#menuTowerClip)"><rect x="30" y="110" width="60" height="26" fill="#a33e3e"/><rect x="30" y="180" width="60" height="26" fill="#a33e3e"/><path d="M46 60 L54 60 L50 270 L42 270 Z" fill="rgba(255,255,255,.3)"/><path d="M68 60 L74 60 L80 270 L72 270 Z" fill="rgba(0,0,0,.22)"/></g><path d="M54 270 L54 238 Q60 232 66 238 L66 270 Z" fill="#5b3a22" stroke="#2b2118" stroke-width="2"/><circle cx="63" cy="254" r="2" fill="#d9a441"/></svg>
+    <div class="menu-door-glow" aria-hidden="true"></div>
+    <div class="menu-beam"></div>
+    <svg class="menu-bridge" viewBox="0 0 1280 480" aria-hidden="true"><polygon points="350,480 950,480 1100,300 980,300" fill="#8a6a42" stroke="#5b3a22" stroke-width="3"/><g stroke="rgba(0,0,0,.3)" stroke-width="2"><line x1="455" y1="450" x2="975" y2="450"/><line x1="560" y1="420" x2="1000" y2="420"/><line x1="665" y1="390" x2="1025" y2="390"/><line x1="770" y1="360" x2="1050" y2="360"/><line x1="875" y1="330" x2="1075" y2="330"/></g><g stroke="#5b3a22" stroke-width="5"><line x1="350" y1="480" x2="350" y2="454"/><line x1="455" y1="450" x2="455" y2="424"/><line x1="560" y1="420" x2="560" y2="394"/><line x1="665" y1="390" x2="665" y2="364"/><line x1="770" y1="360" x2="770" y2="334"/><line x1="875" y1="330" x2="875" y2="304"/><line x1="980" y1="300" x2="980" y2="274"/><line x1="950" y1="480" x2="950" y2="454"/><line x1="975" y1="450" x2="975" y2="424"/><line x1="1000" y1="420" x2="1000" y2="394"/><line x1="1025" y1="390" x2="1025" y2="364"/><line x1="1050" y1="360" x2="1050" y2="334"/><line x1="1075" y1="330" x2="1075" y2="304"/><line x1="1100" y1="300" x2="1100" y2="274"/></g><polyline points="350,454 455,424 560,394 665,364 770,334 875,304 980,274" stroke="#d9c9a8" stroke-width="3" fill="none"/><polyline points="950,454 975,424 1000,394 1025,364 1050,334 1075,304 1100,274" stroke="#d9c9a8" stroke-width="3" fill="none"/></svg>
+    <svg id="menuMira" viewBox="0 0 120 158" role="img" aria-label="Mira, the lighthouse keeper"><ellipse cx="60" cy="152" rx="46" ry="7" fill="rgba(0,0,0,.25)"/><path d="M36 30 Q32 4 60 2 Q88 4 84 30 L88 106 Q88 116 79 111 L75 100 Q78 58 76 32 L44 32 Q42 58 45 100 L41 111 Q32 116 32 106 Z" fill="#6b4226" stroke="#2b2118" stroke-width="2"/><circle cx="60" cy="34" r="22" fill="#f2c9a0" stroke="#2b2118" stroke-width="2"/><path d="M38 32 Q36 12 60 10 Q84 12 82 32 Q76 24 68 26 Q60 20 52 26 Q44 24 38 32 Z" fill="#6b4226" stroke="#2b2118" stroke-width="1.5"/><circle cx="50" cy="38" r="3.5" fill="#2b2118"/><circle cx="70" cy="38" r="3.5" fill="#2b2118"/><circle cx="51" cy="37" r="1.2" fill="#fff"/><circle cx="71" cy="37" r="1.2" fill="#fff"/><path d="M54 50 Q60 54 66 50" stroke="#2b2118" stroke-width="2" fill="none"/><path d="M42 62 Q60 54 78 62 L84 120 Q60 132 36 120 Z" fill="#2e7d6b" stroke="#2b2118" stroke-width="2"/><path d="M44 62 Q60 56 76 62 L74 74 Q60 68 46 74 Z" fill="#a33e3e" stroke="#2b2118" stroke-width="2"/><path d="M44 68 Q34 84 38 104" stroke="#2b2118" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M44 68 Q34 84 38 104" stroke="#f2c9a0" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="38" cy="108" r="6" fill="#f2c9a0" stroke="#2b2118" stroke-width="1.5"/><path d="M76 68 Q90 82 90 102" stroke="#2b2118" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M76 68 Q90 82 90 102" stroke="#f2c9a0" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="90" cy="106" r="6" fill="#f2c9a0" stroke="#2b2118" stroke-width="1.5"/><rect x="52" y="120" width="8" height="30" fill="#3a2a1a"/><rect x="64" y="120" width="8" height="30" fill="#3a2a1a"/></svg>
+    <div class="menu-title"><h1>Mira and the Lighthouse Cat</h1><p>A point-and-click adventure at dusk</p></div>
+    <div class="menu-hint">Enter / Space = Start &nbsp;•&nbsp; Esc = Exit</div>
+    <div class="menu-buttons"><button id="menuStart" type="button">▶ Start Game</button><button id="menuExit" type="button">✖ Exit Game</button></div>
+  </div>
+  <div id="exitScreen" role="alert"><h1>Thanks for playing!</h1><p>Mira and the Lighthouse Cat has closed. You can close this tab now.</p><button id="exitBack" type="button">← Back to Main Menu</button></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  // Deterministic telegraph pattern: the side the Kraken raises, in order,
+  // cycling. No randomness, no clock reads — the fight is skill, not luck.
+  var TELEGRAPH = ["left", "right", "right", "left", "right", "left", "left", "right", "left", "right"];
+  var state = { catIn: false, chestOpen: false, oilFound: false, lampLit: false, selected: null, walking: false,
+    scene: "room", bossActive: false, bossWon: false, monsterHp: 5, playerHp: 3, arrows: 8,
+    patternIdx: 0, telegraphSide: null, telegraphOpen: false, dodged: false,
+    cooldown: false, staged: false };
+  var timers = [];
+  function later(fn, ms) { var id = setTimeout(fn, ms); timers.push(id); return id; }
+  function clearTimers() { for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]); timers = []; }
+  var line = document.getElementById("line");
+  var who = document.getElementById("who");
+  var status = document.getElementById("status");
+  function say(whoText, text) { who.textContent = whoText; line.textContent = text; }
+  // One shared AudioContext for every blip, created lazily and reused.
+  // The old code created a brand-new AudioContext on EVERY click/key
+  // press and never closed it: holding Space (or a double-fired Space)
+  // spawned dozens of contexts, the browser throttled creating them,
+  // the game stuttered ("freeze") and the beeps piled up into a
+  // "tutututut" train. One context = one short beep, no pile-up.
+  var audioCtx = null;
+  function blip() { try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var o = audioCtx.createOscillator(); var g = audioCtx.createGain();
+    o.frequency.value = 660; g.gain.value = 0.03;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.08);
+  } catch (e) { /* sound is optional */ } }
+  // Buttons keep keyboard focus after a click, so pressing Space later
+  // would ALSO fire the focused button's click (a second shoot, a
+  // second dodge, or a boss re-enter) on top of the keydown handler.
+  // Blur every button right after it is clicked, so Space can only
+  // ever mean "shoot" in the boss fight.
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (b && b.blur) b.blur();
+  });
+  // Walk Mira to a hotspot first (0.7s CSS transition + bob), then reach
+  // for it and run the action. Keyboard (Tab/Enter) triggers the same
+  // click handlers, so it walks the same way. No randomness, no clock.
+  function walkTo(x, y, fn) {
+    if (state.walking) return;
+    state.walking = true;
+    var mira = document.getElementById("miraSvg");
+    mira.style.left = x + "px"; mira.style.top = y + "px";
+    mira.classList.add("walking");
+    later(function () {
+      mira.classList.remove("walking");
+      mira.classList.add("reaching");
+      fn();
+      later(function () { mira.classList.remove("reaching"); }, 500);
+      state.walking = false;
+    }, 700);
+  }
+  // Staged links (?shot=1/2/3/4) skip the main menu and go straight to gameplay.
+  var shot = new URLSearchParams(window.location.search).get("shot");
+  // Main menu: Mira outside the lighthouse at dusk. Start = she runs
+  // along the bridge TO the lighthouse door (~1.5s, shrinking as she
+  // goes); when she arrives the door glows and she slips inside, and
+  // ONLY then does the menu fade into the interior scene. Never fade
+  // mid-run, before she reaches the door.
+  // Exit tries window.close(); browsers block that for normal tabs, so we
+  // also show a "Thanks for playing!" screen so the exit feels real.
+  var menuOpen = !shot;
+  var exitOpen = false;
+  function startGame() {
+    if (!menuOpen) return;
+    menuOpen = false;
+    blip();
+    document.getElementById("menuMira").classList.add("running");
+    document.getElementById("menu").classList.add("lit");
+    document.getElementById("menuStart").disabled = true;
+    document.getElementById("menuExit").disabled = true;
+    later(function () {
+      document.getElementById("menu").classList.add("arrived");
+      document.getElementById("menuMira").classList.add("entered");
+      later(function () {
+        document.getElementById("menu").classList.add("fade");
+        later(function () { document.getElementById("menu").classList.remove("show"); }, 500);
+      }, 400);
+    }, 1500);
+  }
+  function exitGame() {
+    if (!menuOpen) return;
+    menuOpen = false; exitOpen = true;
+    try { window.close(); } catch (e) { /* blocked by the browser: fall through to the exit screen */ }
+    document.getElementById("menu").classList.remove("show");
+    document.getElementById("exitScreen").classList.add("show");
+  }
+  function backToMenu() {
+    if (!exitOpen) return;
+    exitOpen = false; menuOpen = true;
+    blip();
+    document.getElementById("exitScreen").classList.remove("show");
+    document.getElementById("menu").classList.remove("fade");
+    document.getElementById("menu").classList.remove("arrived");
+    document.getElementById("menu").classList.add("show");
+    document.getElementById("menuMira").classList.remove("running");
+    document.getElementById("menuMira").classList.remove("entered");
+    document.getElementById("menuStart").disabled = false;
+    document.getElementById("menuExit").disabled = false;
+  }
+  if (menuOpen) document.getElementById("menu").classList.add("show");
+  document.getElementById("menuStart").addEventListener("click", startGame);
+  document.getElementById("menuExit").addEventListener("click", exitGame);
+  document.getElementById("exitBack").addEventListener("click", backToMenu);
+  function heartSVG(filled) {
+    return '<svg width="19" height="17" viewBox="0 0 20 18" aria-hidden="true"><path d="M10 17 L2 9 C0 6 2 2 5 2 C7 2 9 4 10 6 C11 4 13 2 15 2 C18 2 20 6 18 9 Z" fill="' + (filled ? "#ff5a6e" : "none") + '" stroke="#ff8a9a" stroke-width="1.5"/></svg>';
+  }
+  function hearts(n, max) { var s = ""; for (var i = 0; i < max; i++) s += heartSVG(i < n); return s; }
+  function renderHp() {
+    document.getElementById("miraHp").innerHTML = hearts(state.playerHp, 3);
+    document.getElementById("monsterHp").innerHTML = hearts(state.monsterHp, 5);
+    document.getElementById("arrows-count").textContent = "x" + state.arrows;
+  }
+  function showDmg(text, left, playerHit) {
+    var d = document.getElementById("dmg");
+    d.textContent = text; d.style.left = left + "px";
+    d.classList.toggle("player", !!playerHit);
+    d.classList.add("show");
+    later(function () { d.classList.remove("show"); }, 600);
+  }
+  function shakeScene() {
+    var s = document.getElementById("scene");
+    s.classList.remove("shake"); void s.offsetWidth; s.classList.add("shake");
+    later(function () { s.classList.remove("shake"); }, 200);
+  }
+  // Held-item visual: the selected inventory item is drawn in Mira's
+  // right hand until it is used on a hotspot. Switching selection
+  // switches the held item; using it clears the hand.
+  function renderHeld() {
+    document.getElementById("keyInHand").classList.toggle("show", state.selected === "key");
+    document.getElementById("fishInHand").classList.toggle("show", state.selected === "fish");
+  }
+  function clearSelection() {
+    state.selected = null;
+    document.getElementById("slot-key").classList.remove("selected");
+    document.getElementById("slot-fish").classList.remove("selected");
+    renderHeld();
+  }
+  function select(item) {
+    if (state.scene !== "room") return;
+    state.selected = (state.selected === item) ? null : item;
+    document.getElementById("slot-key").classList.toggle("selected", state.selected === "key");
+    document.getElementById("slot-fish").classList.toggle("selected", state.selected === "fish");
+    renderHeld();
+    status.textContent = state.selected ? (state.selected === "key" ? "Brass Key selected. Now click the Wooden Chest." : "Dried Fish selected. Now click the Large Window.") : "Click a hotspot. Press 1 for the key, 2 for the fish, H for a hint.";
+  }
+  document.getElementById("slot-key").addEventListener("click", function () { blip(); select("key"); });
+  document.getElementById("slot-fish").addEventListener("click", function () { blip(); select("fish"); });
+  document.getElementById("hs-window").addEventListener("click", function () {
+    blip();
+    if (menuOpen || state.scene !== "room" || state.bossWon) return;
+    walkTo(450, 100, function () {
+    if (!state.catIn && state.selected === "fish") {
+      state.catIn = true;
+      document.getElementById("miloCat").classList.add("in");
+      document.getElementById("catRoof").style.display = "none";
+      document.getElementById("fish-used").textContent = "used";
+      clearSelection();
+      say("Mira:", "Milo! You came for the fish. Good cat. Now I need oil for the lamp.");
+      status.textContent = "Milo is inside. Open the chest with the Brass Key.";
+    } else if (!state.catIn) {
+      say("Mira:", "Milo is on the roof! He will not come down without a treat. Try the Dried Fish.");
+      status.textContent = "Hint: select the Dried Fish first, then click the Large Window.";
+    } else {
+      say("Mira:", "Milo is purring by the fire. The lamp still needs oil.");
+    }
+    });
+  });
+  document.getElementById("hs-chest").addEventListener("click", function () {
+    blip();
+    if (menuOpen || state.scene !== "room" || state.bossWon) return;
+    walkTo(820, 140, function () {
+    if (!state.chestOpen && state.selected === "key") {
+      state.chestOpen = true; state.oilFound = true;
+      document.getElementById("chestBox").classList.add("open");
+      document.getElementById("key-used").textContent = "used";
+      clearSelection();
+      // Two hands, two items: the Brass Key stays in her RIGHT hand and
+      // the oil bottle appears in her LEFT hand. Both stay visible while
+      // she walks to the lantern — the oil is only used up when the lamp
+      // is lit. (The old code flashed the oil in the same hand as the
+      // key for 900ms and then hid it.)
+      document.getElementById("keyInHand").classList.add("show");
+      document.getElementById("oilInHandL").classList.add("show");
+      say("Mira:", "Oil! The chest held a bottle of lantern oil — key in one hand, oil in the other. Now I can light the lamp.");
+      status.textContent = "Oil found. Click the Brass Lantern to light it.";
+    } else if (!state.chestOpen) {
+      say("Mira:", "Locked tight. The Brass Key should fit this chest.");
+      status.textContent = "Hint: select the Brass Key first, then click the Wooden Chest.";
+    } else {
+      say("Mira:", "The chest is open. I already have the oil — key in one hand, oil in the other.");
+    }
+    });
+  });
+  document.getElementById("hs-lantern").addEventListener("click", function () {
+    blip();
+    if (menuOpen || state.scene !== "room" || state.bossWon) return;
+    walkTo(440, 130, function () {
+    if (!state.oilFound) { say("Mira:", "The lantern is cold. It needs oil. Maybe the chest holds some."); return; }
+    if (!state.catIn) { say("Mira:", "I could light it now, but Milo is still outside in the dark. Bring him in first."); return; }
+    state.lampLit = true;
+    clearSelection();
+    // The oil is poured into the lantern: both hands empty again.
+    document.getElementById("oilInHandL").classList.remove("show");
+    document.getElementById("keyInHand").classList.remove("show");
+    document.getElementById("stage").classList.add("lit");
+    say("Mira:", "The light is back on! The ship turns toward shore — wait. What is rising from the sea?");
+    status.textContent = "The lamp is lit. Something stirs in the waves...";
+    document.getElementById("bossIntro").classList.add("show");
+    });
+  });
+  /* ---------- boss fight ---------- */
+  function enterBoss() {
+    document.getElementById("bossIntro").classList.remove("show");
+    document.getElementById("bossDown").classList.remove("show");
+    document.getElementById("stage").classList.add("boss");
+    state.scene = "boss"; state.bossActive = true; state.bossWon = false;
+    state.monsterHp = 5; state.playerHp = 3; state.arrows = 8;
+    state.patternIdx = 0; state.telegraphSide = null; state.telegraphOpen = false;
+    state.dodged = false; state.cooldown = false;
+    clearSelection();
+    // Boss position reset: the room walk left an inline left/top on Mira
+    // (e.g. 440px from the lantern), and inline style beats the boss
+    // CSS — without this she would start the fight standing next to the
+    // Kraken instead of mid-bridge. Put her back at 209/150, clear any
+    // pose, and empty her hands (the bow replaces key and oil).
+    var mira = document.getElementById("miraSvg");
+    mira.style.left = "209px"; mira.style.top = "150px";
+    mira.classList.remove("walking"); mira.classList.remove("reaching");
+    mira.classList.remove("dodge-left"); mira.classList.remove("dodge-right");
+    mira.classList.remove("lunging"); mira.classList.remove("drawing");
+    document.getElementById("oilInHandL").classList.remove("show");
+    document.getElementById("keyInHand").classList.remove("show");
+    document.getElementById("monster").classList.remove("hit");
+    renderHp();
+    say("The Kraken:", "ROAR! The light burns my eyes — I will smash that ship!");
+    status.textContent = "Click the Kraken (or Space) to shoot. Dodge: ArrowLeft = Left, ArrowRight = Right — the SAME side as the raised tentacle!";
+    if (!state.staged) later(scheduleAttack, 1500);
+  }
+  document.getElementById("bossIntroBtn").addEventListener("click", function () { blip(); enterBoss(); });
+  // Dodge the SAME side as the raised limb — never mirrored. Raised
+  // LEFT = dodge LEFT, raised RIGHT = dodge RIGHT (Febyano's call).
+  function correctDodge(side) { return side; }
+  function scheduleAttack() {
+    if (!state.bossActive || state.bossWon) return;
+    var side = TELEGRAPH[state.patternIdx % TELEGRAPH.length];
+    state.patternIdx++;
+    state.telegraphSide = side;
+    state.telegraphOpen = true; state.dodged = false;
+    var tent = document.getElementById(side === "left" ? "tentL" : "tentR");
+    var other = document.getElementById(side === "left" ? "tentR" : "tentL");
+    tent.classList.add("raised"); tent.classList.add("glow");
+    other.classList.remove("raised"); other.classList.remove("glow");
+    var dodgeBtn = document.getElementById(side === "left" ? "hs-dodge-left" : "hs-dodge-right");
+    dodgeBtn.classList.add("correct");
+    say("The Kraken:", "It raises its " + side.toUpperCase() + " tentacle — DODGE " + correctDodge(side).toUpperCase() + "!");
+    status.textContent = "Dodge " + correctDodge(side) + " now! Click Dodge " + correctDodge(side) + " or press " + (correctDodge(side) === "left" ? "ArrowLeft" : "ArrowRight") + ".";
+    later(resolveAttack, 1500);
+  }
+  function resolveAttack() {
+    if (!state.bossActive || state.bossWon) return;
+    var side = state.telegraphSide;
+    document.getElementById("tentL").classList.remove("raised"); document.getElementById("tentL").classList.remove("glow");
+    document.getElementById("tentR").classList.remove("raised"); document.getElementById("tentR").classList.remove("glow");
+    document.getElementById("hs-dodge-left").classList.remove("correct");
+    document.getElementById("hs-dodge-right").classList.remove("correct");
+    state.telegraphOpen = false;
+    if (state.dodged) {
+      say("Mira:", "Missed me! The tentacle smashes the rocks where I stood.");
+      status.textContent = "Nice dodge! Shoot the Kraken while it recovers.";
+    } else {
+      state.playerHp--;
+      renderHp();
+      showDmg("OUCH! -1 ♥", 230, true);
+      shakeScene();
+      if (state.playerHp <= 0) { bossDown(); return; }
+      say("Mira:", "Ouch! That tentacle caught me. " + state.playerHp + (state.playerHp === 1 ? " heart" : " hearts") + " left — watch the tentacles!");
+      status.textContent = "You were hit! Watch which tentacle rises, then dodge the SAME side it raises.";
+    }
+    if (!state.staged) later(scheduleAttack, 1200);
+  }
+  function dodge(dir) {
+    if (!state.bossActive || state.bossWon || !state.telegraphOpen) return;
+    var mira = document.getElementById("miraSvg");
+    mira.classList.add(dir === "left" ? "dodge-left" : "dodge-right");
+    later(function () { mira.classList.remove("dodge-left"); mira.classList.remove("dodge-right"); }, 350);
+    if (dir === correctDodge(state.telegraphSide)) {
+      state.dodged = true;
+      say("Mira:", "Dodged! Quick — shoot it now!");
+    } else {
+      say("Mira:", "Wrong side! Dodge the SAME side the Kraken raises!");
+    }
+  }
+  document.getElementById("hs-dodge-left").addEventListener("click", function () { blip(); dodge("left"); });
+  document.getElementById("hs-dodge-right").addEventListener("click", function () { blip(); dodge("right"); });
+  // Arrow spawn: the arrow must leave from Mira's BOW TIP, not from a
+  // fixed spot on the stage. Mira's boss sprite is 102x134; the bow tip
+  // sits at SVG (102,104) of a 120x158 viewBox, i.e. +87px right and
+  // +88px down from her top-left. Dodge/lunge transforms move her, so
+  // the spawn follows her current classes too. The old code used a
+  // hardcoded 225/285px start, so the arrow appeared out of nowhere.
+  function arrowSpawn() {
+    var mira = document.getElementById("miraSvg");
+    var baseX = parseInt(mira.style.left || "209", 10);
+    var baseY = parseInt(mira.style.top || "150", 10);
+    var dx = 0;
+    if (mira.classList.contains("dodge-left")) dx -= 42;
+    if (mira.classList.contains("dodge-right")) dx += 42;
+    if (mira.classList.contains("lunging")) dx += 18;
+    return { x: baseX + 87 + dx, y: baseY + 88 };
+  }
+  // Attack: Mira draws the bow (arms pull back, bowstring stretches),
+  // then an arrow flies from her bow across the bridge to the Kraken.
+  // The hit lands when the arrow arrives (~0.35s), with a hit flash,
+  // screen shake and damage text. Cooldown stays 0.6s, arrows stay 8.
+  function shoot() {
+    if (!state.bossActive || state.bossWon || state.cooldown) return;
+    if (state.arrows <= 0) {
+      say("Milo:", "Milo dashes back with 3 more arrows! (Meow.)");
+      state.arrows = 3; renderHp();
+      status.textContent = "Milo brought 3 more arrows. Shoot!";
+      return;
+    }
+    state.cooldown = true;
+    state.arrows--;
+    renderHp();
+    var mira = document.getElementById("miraSvg");
+    mira.classList.add("lunging");
+    mira.classList.add("drawing");
+    var arrow = document.getElementById("arrowFly");
+    var spawn = arrowSpawn();
+    state.arrowFrom = spawn;
+    if (arrow.style.setProperty) { arrow.style.setProperty("--ax", spawn.x + "px"); arrow.style.setProperty("--ay", spawn.y + "px"); }
+    arrow.style.left = spawn.x + "px"; arrow.style.top = spawn.y + "px";
+    arrow.classList.remove("flying"); void arrow.offsetWidth; arrow.classList.add("flying");
+    later(function () { mira.classList.remove("drawing"); mira.classList.remove("lunging"); }, 250);
+    later(function () { arrow.classList.remove("flying"); }, 400);
+    later(function () { state.cooldown = false; }, 600);
+    later(function () {
+      if (!state.bossActive || state.bossWon) return;
+      state.monsterHp--;
+      renderHp();
+      var m = document.getElementById("monster");
+      m.classList.add("hit");
+      showDmg("HIT! -1 ♥", 640, false);
+      shakeScene();
+      later(function () { m.classList.remove("hit"); }, 150);
+      if (state.monsterHp <= 0) { bossWin(); return; }
+      say("Mira:", "Hit! The Kraken has " + state.monsterHp + (state.monsterHp === 1 ? " heart" : " hearts") + " left. " + state.arrows + " arrows left.");
+      status.textContent = "Hit! Keep shooting — and dodge when it raises a tentacle.";
+    }, 350);
+  }
+  document.getElementById("hs-monster").addEventListener("click", function () { blip(); shoot(); });
+  document.getElementById("monster").addEventListener("click", function () { blip(); shoot(); });
+  function bossWin() {
+    state.bossActive = false; state.bossWon = true;
+    clearTimers();
+    document.getElementById("tentL").classList.remove("raised"); document.getElementById("tentL").classList.remove("glow");
+    document.getElementById("tentR").classList.remove("raised"); document.getElementById("tentR").classList.remove("glow");
+    say("Mira:", "The Kraken is gone! The ship is safe — Milo, we did it!");
+    status.textContent = "You win! Press R to play again.";
+    document.getElementById("winTitle").textContent = "The Kraken is gone!";
+    document.getElementById("winText").textContent = "Five arrows found their mark. The Kraken sinks, the ship is safe, and Milo purrs on Mira's shoulder as the lighthouse beam sweeps the calm sea. You win!";
+    document.getElementById("win").classList.add("show");
+  }
+  function bossDown() {
+    state.bossActive = false;
+    clearTimers();
+    document.getElementById("tentL").classList.remove("raised"); document.getElementById("tentL").classList.remove("glow");
+    document.getElementById("tentR").classList.remove("raised"); document.getElementById("tentR").classList.remove("glow");
+    document.getElementById("hs-dodge-left").classList.remove("correct");
+    document.getElementById("hs-dodge-right").classList.remove("correct");
+    say("Mira:", "The Kraken knocked you down... Milo drags you back up. Try again!");
+    status.textContent = "Boss fight restarted — Kraken back to 5 hearts, you back to 3, arrows back to 8.";
+    document.getElementById("bossDown").classList.add("show");
+  }
+  document.getElementById("bossRetry").addEventListener("click", function () { blip(); enterBoss(); });
+  function hint() {
+    if (state.scene === "boss") {
+      if (!state.bossActive) say("Mira:", "Hint: click the Kraken or press Space to shoot. Dodge the SAME side as the raised tentacle.");
+      else if (state.telegraphOpen) say("Mira:", "Hint: it raised its " + state.telegraphSide.toUpperCase() + " tentacle — dodge " + correctDodge(state.telegraphSide).toUpperCase() + "!");
+      else say("Mira:", "Hint: shoot the Kraken with Space, and dodge with ArrowLeft / ArrowRight when it raises a tentacle.");
+      return;
+    }
+    if (!state.catIn) say("Mira:", "Hint: select the Dried Fish, then click the Large Window to call Milo.");
+    else if (!state.chestOpen) say("Mira:", "Hint: select the Brass Key, then click the Wooden Chest for oil.");
+    else if (!state.lampLit) say("Mira:", "Hint: click the Brass Lantern to light the lamp.");
+    else say("Mira:", "Hint: face the Kraken!");
+  }
+  document.getElementById("hint").addEventListener("click", hint);
+  function restart() {
+    clearTimers();
+    state = { catIn: false, chestOpen: false, oilFound: false, lampLit: false, selected: null, walking: false,
+      scene: "room", bossActive: false, bossWon: false, monsterHp: 5, playerHp: 3, arrows: 8,
+      patternIdx: 0, telegraphSide: null, telegraphOpen: false, dodged: false,
+      cooldown: false, staged: state.staged };
+    document.getElementById("stage").classList.remove("boss");
+    document.getElementById("stage").classList.remove("lit");
+    document.getElementById("miloCat").classList.remove("in");
+    document.getElementById("catRoof").style.display = "";
+    document.getElementById("chestBox").classList.remove("open");
+    document.getElementById("win").classList.remove("show");
+    document.getElementById("bossIntro").classList.remove("show");
+    document.getElementById("bossDown").classList.remove("show");
+    document.getElementById("key-used").textContent = "";
+    document.getElementById("fish-used").textContent = "";
+    document.getElementById("slot-key").classList.remove("selected");
+    document.getElementById("slot-fish").classList.remove("selected");
+    document.getElementById("monster").classList.remove("hit");
+    // Back to the room defaults: clear Mira's inline walk/boss position
+    // (CSS puts her at 500/118 in the room), clear any pose, empty hands.
+    var miraR = document.getElementById("miraSvg");
+    miraR.style.left = ""; miraR.style.top = "";
+    miraR.classList.remove("walking"); miraR.classList.remove("reaching");
+    miraR.classList.remove("dodge-left"); miraR.classList.remove("dodge-right");
+    miraR.classList.remove("lunging"); miraR.classList.remove("drawing");
+    document.getElementById("oilInHandL").classList.remove("show");
+    document.getElementById("keyInHand").classList.remove("show");
+    renderHeld();
+    renderHp();
+    say("Mira:", "The lighthouse light is out, and Milo the cat is on the roof!");
+    status.textContent = "Click a hotspot. Press 1 for the key, 2 for the fish, H for a hint.";
+  }
+  document.getElementById("again").addEventListener("click", restart);
+  document.addEventListener("keydown", function (e) {
+    // Held keys auto-repeat (~30 keydowns a second). One press = one
+    // action: ignore repeats, or a held Space machine-guns shoot() and
+    // spams blips — the freeze + "tutututut" Febyano heard.
+    if (e.repeat) return;
+    if (menuOpen) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startGame(); }
+      else if (e.key === "Escape") exitGame();
+      return;
+    }
+    if (exitOpen) {
+      if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); backToMenu(); }
+      return;
+    }
+    if (state.scene === "boss") {
+      if (e.key === " ") { e.preventDefault(); shoot(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); dodge("left"); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); dodge("right"); }
+      else if (e.key === "h" || e.key === "H") hint();
+      else if (e.key === "r" || e.key === "R") restart();
+      return;
+    }
+    if (e.key === "1") select("key");
+    else if (e.key === "2") select("fish");
+    else if (e.key === "h" || e.key === "H") hint();
+    else if (e.key === "r" || e.key === "R") restart();
+  });
+  // Space on a focused button also fires a click on keyup. The blur
+  // above removes the focus, and this stops any leftover activation.
+  document.addEventListener("keyup", function (e) {
+    if (e.key === " " && (menuOpen || exitOpen || state.scene === "boss")) e.preventDefault();
+  });
+  // Deterministic staged states for screenshots, via ?shot=1, 2, 3 or 4.
+  // 1 = start, 2 = mid-game, 3 = boss fight, 4 = final win. No network, no randomness.
+  // Staged shots skip the main menu and freeze animations (no-anim) so every
+  // capture renders the same starting positions.
+  if (shot === "1") {
+    document.getElementById("stage").classList.add("no-anim");
+  } else if (shot === "2") {
+    document.getElementById("stage").classList.add("no-anim");
+    state.catIn = true; state.chestOpen = true; state.oilFound = true;
+    document.getElementById("miloCat").classList.add("in");
+    document.getElementById("catRoof").style.display = "none";
+    document.getElementById("chestBox").classList.add("open");
+    document.getElementById("fish-used").textContent = "used";
+    document.getElementById("key-used").textContent = "used";
+    // Mid-game: chest just opened — key in her right hand, oil bottle
+    // in her left hand, both visible on the way to the lantern.
+    document.getElementById("keyInHand").classList.add("show");
+    document.getElementById("oilInHandL").classList.add("show");
+    say("Mira:", "Milo is home and the chest is open. Now light the Brass Lantern!");
+    status.textContent = "Milo is inside. Oil found. Click the Brass Lantern.";
+  } else if (shot === "3") {
+    state.staged = true;
+    document.getElementById("stage").classList.add("no-anim");
+    state.catIn = true; state.chestOpen = true; state.oilFound = true; state.lampLit = true;
+    document.getElementById("miloCat").classList.add("in");
+    document.getElementById("catRoof").style.display = "none";
+    document.getElementById("chestBox").classList.add("open");
+    document.getElementById("stage").classList.add("boss");
+    document.getElementById("stage").classList.add("lit");
+    state.scene = "boss"; state.bossActive = true;
+    state.monsterHp = 5; state.playerHp = 3; state.arrows = 8;
+    state.telegraphSide = "left"; state.telegraphOpen = true; state.patternIdx = 1;
+    document.getElementById("tentL").classList.add("raised"); document.getElementById("tentL").classList.add("glow");
+    document.getElementById("hs-dodge-left").classList.add("correct");
+    renderHp();
+    say("The Kraken:", "It raises its LEFT tentacle — DODGE LEFT!");
+    status.textContent = "Dodge left now! Click the Kraken (or Space) to shoot.";
+  } else if (shot === "4") {
+    state.staged = true;
+    document.getElementById("stage").classList.add("no-anim");
+    state.catIn = true; state.chestOpen = true; state.oilFound = true; state.lampLit = true;
+    document.getElementById("miloCat").classList.add("in");
+    document.getElementById("catRoof").style.display = "none";
+    document.getElementById("chestBox").classList.add("open");
+    document.getElementById("stage").classList.add("boss");
+    document.getElementById("stage").classList.add("lit");
+    state.scene = "boss"; state.bossActive = false; state.bossWon = true;
+    state.monsterHp = 0; state.playerHp = 2; state.arrows = 3;
+    renderHp();
+    say("Mira:", "The Kraken is gone! The ship is safe — Milo, we did it!");
+    status.textContent = "You win! Press R to play again.";
+    document.getElementById("winTitle").textContent = "The Kraken is gone!";
+    document.getElementById("winText").textContent = "Five arrows found their mark. The Kraken sinks, the ship is safe, and Milo purrs on Mira's shoulder as the lighthouse beam sweeps the calm sea. You win!";
+    document.getElementById("win").classList.add("show");
+  }
+  renderHp();
+  // Scale the 1280x480 stage to fit the window, keeping the layout fixed.
+  function fit() {
+    var s = Math.min(window.innerWidth / 1280, window.innerHeight / 480, 1.4);
+    document.getElementById("stage").style.transform = "scale(" + s + ")";
+  }
+  window.addEventListener("resize", fit); fit();
+})();
+</script>
+</body>
+</html>
