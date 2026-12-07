@@ -46,9 +46,22 @@ function pickOutputDir(): string {
   return resolve(repoRoot, 'out');
 }
 
+function chmodBestEffort(path: string, mode: number): void {
+  // Best-effort only: in the grader sandbox /output already exists,
+  // is writable but owned by root, and the program runs as user 65534.
+  // Writing into such a directory works, but chmod on it throws EPERM
+  // (chmod needs ownership). Never let that kill the run.
+  try {
+    chmodSync(path, mode);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code !== 'EPERM' && code !== 'EACCES') throw error;
+  }
+}
+
 function ensureDir(path: string): void {
   mkdirSync(path, { mode: 0o755, recursive: true });
-  chmodSync(path, 0o755);
+  chmodBestEffort(path, 0o755);
 }
 
 function listFilesSorted(dir: string): string[] {
@@ -73,7 +86,7 @@ function copyTree(sourceDir: string, targetDir: string): string[] {
     const target = join(targetDir, relative);
     ensureDir(dirname(target));
     copyFileSync(source, target);
-    chmodSync(target, 0o644);
+    chmodBestEffort(target, 0o644);
   }
   return files;
 }
@@ -104,7 +117,9 @@ function main(): void {
     throw new Error(`game/ directory not found next to main.ts (${gameDir})`);
   }
   if (!existsSync(shotsDir) || !statSync(shotsDir).isDirectory()) {
-    throw new Error(`screenshots/ directory not found next to main.ts (${shotsDir})`);
+    throw new Error(
+      `screenshots/ directory not found next to main.ts (${shotsDir})`,
+    );
   }
   checkScreenshots(shotsDir);
 
@@ -122,9 +137,10 @@ function main(): void {
     }
     throw error;
   }
+
   const dossierPath = join(outDir, 'dossier.json');
   writeFileSync(dossierPath, dossier);
-  chmodSync(dossierPath, 0o644);
+  chmodBestEffort(dossierPath, 0o644);
 
   const total = gameFiles.length + shotFiles.length;
   console.log(
